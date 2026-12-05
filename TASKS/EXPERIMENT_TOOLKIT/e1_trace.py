@@ -165,6 +165,9 @@ def build(run_rows: list[dict]) -> tuple[list[dict], dict]:
     projects: set[str] = set()
     ports: set[str] = set()
     workspace_calls: list[dict] = []
+    reading = {"read_calls": 0, "grep_calls": 0, "glob_calls": 0, "window_reads": 0,
+               "window_lines": 0, "files": set(), "seen": set(), "repeat_reads": 0,
+               "result_chars": 0}
     first_edit_step = None
     reasoning_blocks = reasoning_filled = reasoning_chars = 0
     final_todos: list[str] = []
@@ -213,6 +216,34 @@ def build(run_rows: list[dict]) -> tuple[list[dict], dict]:
                 })
             if name.lower() in EDIT_TOOLS and first_edit_step is None:
                 first_edit_step = step
+            lowered = name.lower()
+            if lowered in READ_TOOLS:
+                reading["result_chars"] += int(result.get("chars") or 0)
+                if lowered == "read":
+                    reading["read_calls"] += 1
+                    path = str(arguments.get("file_path") or arguments.get("path") or "")
+                    start = int(arguments.get("offset") or arguments.get("start_line") or 1)
+                    limit = arguments.get("limit")
+                    end = arguments.get("end_line")
+                    if limit is not None:
+                        lines = int(limit)
+                    elif end is not None:
+                        lines = max(0, int(end) - start + 1)
+                    else:
+                        lines = 0  # 未给范围 = 整文件读，行数未知
+                    if lines:
+                        reading["window_reads"] += 1
+                        reading["window_lines"] += lines
+                    if path:
+                        reading["files"].add(path)
+                        key = (path, start, lines)
+                        if key in reading["seen"]:
+                            reading["repeat_reads"] += 1
+                        reading["seen"].add(key)
+                elif lowered == "grep":
+                    reading["grep_calls"] += 1
+                elif lowered == "glob":
+                    reading["glob_calls"] += 1
             entry["tools"].append({
                 "name": name,
                 "intent": facts["intent"],
@@ -260,6 +291,18 @@ def build(run_rows: list[dict]) -> tuple[list[dict], dict]:
             "reasoning_chars": reasoning_chars,
             "todo_snapshots": todo_snapshots,
             "final_todos": final_todos,
+        },
+        "reading": {
+            "read_calls": reading["read_calls"],
+            "grep_calls": reading["grep_calls"],
+            "glob_calls": reading["glob_calls"],
+            "unique_files": len(reading["files"]),
+            "window_reads": reading["window_reads"],
+            "window_lines": reading["window_lines"],
+            # 整文件读没有行号，用字符数换算（约 40 字符/行）作为可比的代理指标
+            "read_chars": reading["result_chars"],
+            "est_lines": reading["result_chars"] // 40,
+            "repeat_reads": reading["repeat_reads"],
         },
     }
     return ordered, summary
@@ -315,6 +358,10 @@ def main(argv: list[str]) -> int:
     print(f"  先查后改: {workspace['consulted_before_first_edit']}  "
           f"（首次 WS step={workspace['first_step']}，首次编辑 step={workspace['first_edit_step']}）")
     print(f"  reasoning 覆盖: {summary['decisions']['reasoning_coverage']}")
+    read_block = summary["reading"]
+    print(f"  读代码: read {read_block['read_calls']} 次 / {read_block['unique_files']} 个文件 / "
+          f"约 {read_block['est_lines']} 行（字符估算）；窗口读 {read_block['window_reads']} 次；"
+          f"重复读 {read_block['repeat_reads']} 次")
     if leak:
         print("  ⚠ 对照组访问了 Workspace → 该 Run 作废")
     return 0

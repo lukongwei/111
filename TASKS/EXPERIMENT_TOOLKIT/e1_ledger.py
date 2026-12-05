@@ -166,6 +166,7 @@ def append(argv: list[str]) -> int:
             "consulted_before_first_edit": workspace.get("consulted_before_first_edit"),
             "reasoning_coverage": ((trace.get("decisions") or {})
                                    .get("reasoning_coverage")) if trace else None,
+            "reading": (trace.get("reading") or {}) if trace else {},
             "verdict": trace.get("verdict"),
         },
         "flags": {
