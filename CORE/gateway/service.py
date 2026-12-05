@@ -150,6 +150,8 @@ class ContextGateway:
             file = self.index.get_file(symbol["file_id"])
             self._reserve_read(request)
             content = self._read_path(request.project_id, file.current_path, file.file_id)
+            if request.windows:
+                return self._read_windows(request, file.file_id, file.current_path, content)
             start, end = request.line_window or (symbol["start_line"], symbol["end_line"])
             selected = self._slice_lines(content, start, end)
             return self._bounded_read(
@@ -162,6 +164,8 @@ class ContextGateway:
         self._assert_file_id_allowed(file.file_id)
         self._reserve_read(request)
         content = self._read_path(request.project_id, file.current_path, file.file_id)
+        if request.windows:
+            return self._read_windows(request, file.file_id, file.current_path, content)
         window = request.line_window
         if window is None:
             return self._bounded_read(
@@ -193,11 +197,36 @@ class ContextGateway:
         except (ValueError, OSError) as error:
             raise GatewayError(str(error)) from error
 
-    def _bounded_read(
-        self, request, file_id, object_id, path, content, kind,
-        start_line: int | None = None, end_line: int | None = None,
-    ):
-        tokens = max(1, (len(content) + 3) // 4)
+    def _read_windows(
+        self, request: GatewayRequest, file_id: str, path: str, content: str,
+    ) -> dict[str, object]:
+        """一次返回多段窗口：一次读文件、一次计费、一次请求。
+
+        动机：E2 实测「只读窗口」生效后，Agent 变成一段一段地取，步数 +32%；
+        合并成一次多段能保留窗口边界，同时把取数次数降回一档。
+        """
+
+        slices: list[dict[str, object]] = []
+        total_chars = 0
+        for window in request.windows or ():
+            text = self._slice_lines(content, window["start_line"], window["end_line"])
+            total_chars += len(text)
+            slices.append({
+                "start_line": window["start_line"],
+                "end_line": window["end_line"],
+                "lines": len(text.splitlines()),
+                "content": text,
+            })
+        tokens = max(1, (total_chars + 3) // 4)
+        self._charge_read(request, file_id, tokens)
+        return {
+            "kind": "lines", "id": file_id, "path": path, "windows": slices,
+            "tokens": tokens, "total_lines": len(content.splitlines()),
+        }
+
+    def _charge_read(self, request: GatewayRequest, file_id: str, tokens: int) -> None:
+        """按预算记账：单个文件 token、总会话 token、文件数。"""
+
         if tokens > self.budget.max_single_file_tokens:
             raise GatewayError("超过 max_single_file_tokens")
         with self._budget_lock:
@@ -224,6 +253,13 @@ class ContextGateway:
                 (self.session_id, request.project_id, file_id),
             )
             self.connection.commit()
+
+    def _bounded_read(
+        self, request, file_id, object_id, path, content, kind,
+        start_line: int | None = None, end_line: int | None = None,
+    ):
+        tokens = max(1, (len(content) + 3) // 4)
+        self._charge_read(request, file_id, tokens)
         result: dict[str, object] = {
             "kind": kind, "id": object_id, "path": path, "content": content,
             "tokens": tokens, "total_lines": len(content.splitlines()),

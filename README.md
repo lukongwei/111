@@ -217,6 +217,17 @@ Invoke-RestMethod -Method Post `
 需要正文时用 `POST /api/agent/request` 的 `op=read` 按行取；
 确实要整包正文时，`POST /api/agent/context` 传 `include_content: true`。
 
+`op=read` 支持**一次取多段窗口**（1–8 段，一次读文件、一次计费、一次请求）：
+
+```json
+{"op": "read", "project_id": "P-000001", "agent": "a", "id": "F-000008",
+ "windows": [{"start_line": 10, "end_line": 40}, {"start_line": 120, "end_line": 160}]}
+```
+
+返回 `{"kind": "lines", "windows": [{"start_line", "end_line", "lines", "content"}], "tokens": ...}`。
+`windows` 不能与 `start_line`/`end_line` 同时使用；越界或空数组会明确报错。
+动机：E2 实测「只读窗口」生效后 Agent 变成一段一段地取，步数 +32%——合并成一次请求把取数次数降回去。
+
 控制台 UI 不受影响：它读 `/api/console/*`，仍是完整数据。
 
 ## Workspace Kernel Phase 1
