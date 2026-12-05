@@ -1,4 +1,4 @@
-"""Workspace Kernel Phase 1 tests."""
+﻿"""Workspace Kernel Phase 1 tests."""
 
 from pathlib import Path
 import tempfile
@@ -453,7 +453,7 @@ class WorkspaceKernelTests(unittest.TestCase):
         version = self.db.connection.execute(
             "SELECT value FROM metadata WHERE key = 'schema_version'"
         ).fetchone()[0]
-        self.assertEqual(version, "7")
+        self.assertEqual(version, "8")
         goal = self.db.connection.execute(
             "SELECT * FROM semantic_goals WHERE goal_id = ?", (goal_id,),
         ).fetchone()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import hashlib
 import json
 import sqlite3
 import threading
@@ -16,6 +17,18 @@ SENSITIVE_MARKERS = frozenset({
     "env", "credential", "credentials", "password", "passwords", "secret",
     "secrets", "token", "tokens", "private", "apikey", "api_key",
 })
+
+#: 任务级会话前缀。显式带 `session` 的请求会切到独立会话与独立预算。
+TASK_SESSION_PREFIX = "task:"
+
+#: 任务级预算：一次任务（一个 Run）的上限，防止跑飞，也让用量可归属。
+TASK_BUDGET = ContextBudget(
+    max_total_tokens=200_000,
+    max_files=24,
+    max_read_operations=60,
+    max_single_file_tokens=20_000,
+    max_request_count=200,
+)
 
 
 class GatewayError(Exception):
@@ -45,6 +58,8 @@ class ContextGateway:
 
         try:
             parsed = request if isinstance(request, GatewayRequest) else GatewayRequest.from_dict(request)
+            if parsed.session:
+                self._adopt_task_session(parsed.session)
             self._check_budget(parsed)
             data = self._dispatch(parsed)
             self._audit(parsed, "gateway", "accepted", json.dumps({"op": parsed.op}, ensure_ascii=False))
@@ -64,6 +79,20 @@ class ContextGateway:
                 agent=agent, error=str(error)[:500],
             )
             return GatewayResponse(False, op, error=str(error))
+
+    def _adopt_task_session(self, name: str) -> None:
+        """把本次请求切到"任务级会话"：独立预算、独立用量、独立工作集。
+
+        动机（E1/E2 实测）：所有 Agent 请求原本共用一条永久会话（100 万 token / 5000 次读），
+        预算形同虚设、用量无法按任务归属、同一段内容可以反复下发。
+        """
+
+        session_id = TASK_SESSION_PREFIX + str(name)[:120]
+        if session_id == self.session_id:
+            return
+        self.session_id = session_id
+        self.budget = TASK_BUDGET
+        self._register_budget()
 
     def _register_budget(self) -> None:
         values = (
@@ -219,6 +248,14 @@ class ContextGateway:
                 "lines": len(text.splitlines()),
                 "content": text,
             })
+        joined = "\n".join(str(item["content"]) for item in slices)
+        range_key = "windows:" + ",".join(
+            f"{item['start_line']}-{item['end_line']}" for item in slices
+        )
+        stub = self._stub_if_delivered(request.project_id, file_id, range_key, joined)
+        if stub is not None:
+            self._charge_read(request, [file_id], 8)
+            return stub
         tokens = max(1, (total_chars + 3) // 4)
         self._charge_read(request, [file_id], tokens)
         return {
@@ -291,11 +328,63 @@ class ContextGateway:
                              "start_line": start, "end_line": end, "content": text}
             total_chars += len(text)
             file_ids.append(file.file_id)
-            items.append(entry)
+            stub = self._stub_if_delivered(
+                request.project_id, object_id, f"target:{len(items)}", text,
+            )
+            if stub is not None:
+                stub["path"] = file.current_path
+                items.append(stub)
+            else:
+                items.append(entry)
 
         tokens = max(1, (total_chars + 3) // 4)
         self._charge_read(request, file_ids, tokens)
         return {"kind": "batch", "items": items, "tokens": tokens}
+
+    @staticmethod
+    def _range_key(start_line: int | None, end_line: int | None, kind: str) -> str:
+        if kind == "file" or start_line is None:
+            return "file"
+        return f"{start_line}-{end_line}"
+
+    def _stub_if_delivered(
+        self, project_id: str, object_id: str, range_key: str, content: str,
+    ) -> dict[str, object] | None:
+        """任务级工作集：同一任务里同一段内容只下发一次。
+
+        重复请求返回"已给过"指针（含 hash 与序号），不再重发正文——正文已经在对话里，
+        重发等于把这坨内容在上下文里放两份。只有任务级会话生效，控制台 UI 不受影响。
+        """
+
+        if not self.session_id.startswith(TASK_SESSION_PREFIX):
+            return None
+        digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        row = self.connection.execute(
+            "SELECT delivered_seq FROM gateway_deliveries "
+            "WHERE session_id = ? AND project_id = ? AND object_id = ? "
+            "AND range_key = ? AND content_hash = ?",
+            (self.session_id, project_id, object_id, range_key, digest),
+        ).fetchone()
+        if row is not None:
+            return {
+                "kind": "already_delivered",
+                "id": object_id,
+                "range": range_key,
+                "content_hash": digest[:12],
+                "delivered_at_seq": int(row["delivered_seq"]),
+                "note": "本任务已给过且内容未变，正文不重复下发",
+            }
+        seq = self.connection.execute(
+            "SELECT COUNT(*) FROM gateway_deliveries WHERE session_id = ? AND project_id = ?",
+            (self.session_id, project_id),
+        ).fetchone()[0] + 1
+        self.connection.execute(
+            "INSERT OR IGNORE INTO gateway_deliveries(session_id, project_id, object_id, "
+            "range_key, content_hash, delivered_seq) VALUES (?, ?, ?, ?, ?, ?)",
+            (self.session_id, project_id, object_id, range_key, digest, seq),
+        )
+        self.connection.commit()
+        return None
 
     def _charge_read(self, request: GatewayRequest, file_ids: list[str], tokens: int) -> None:
         """按预算记账：单次请求 token、总会话 token、文件数。
@@ -338,6 +427,12 @@ class ContextGateway:
         start_line: int | None = None, end_line: int | None = None,
     ):
         tokens = max(1, (len(content) + 3) // 4)
+        stub = self._stub_if_delivered(
+            request.project_id, object_id, self._range_key(start_line, end_line, kind), content,
+        )
+        if stub is not None:
+            self._charge_read(request, [file_id], 8)
+            return stub
         self._charge_read(request, [file_id], tokens)
         result: dict[str, object] = {
             "kind": kind, "id": object_id, "path": path, "content": content,

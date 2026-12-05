@@ -1,4 +1,4 @@
-"""Final cross-module contract checks."""
+﻿"""Final cross-module contract checks."""
 
 from pathlib import Path
 import tempfile
@@ -19,7 +19,7 @@ class ContractTests(unittest.TestCase):
                 version = database.connection.execute(
                     "SELECT value FROM metadata WHERE key = 'schema_version'"
                 ).fetchone()[0]
-                self.assertEqual(version, "7")
+                self.assertEqual(version, "8")
                 database.connection.execute(
                     "UPDATE metadata SET value = '3' WHERE key = 'schema_version'"
                 )
@@ -28,7 +28,7 @@ class ContractTests(unittest.TestCase):
                 version = migrated_from_three.connection.execute(
                     "SELECT value FROM metadata WHERE key = 'schema_version'"
                 ).fetchone()[0]
-                self.assertEqual(version, "7")
+                self.assertEqual(version, "8")
                 self.assertIsNotNone(migrated_from_three.connection.execute(
                     "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'semantic_problems'"
                 ).fetchone())
@@ -46,7 +46,7 @@ class ContractTests(unittest.TestCase):
                 version = migrated_from_four.connection.execute(
                     "SELECT value FROM metadata WHERE key = 'schema_version'"
                 ).fetchone()[0]
-                self.assertEqual(version, "7")
+                self.assertEqual(version, "8")
                 migrated_from_four.connection.execute(
                     "UPDATE metadata SET value = '5' WHERE key = 'schema_version'"
                 )
@@ -55,7 +55,7 @@ class ContractTests(unittest.TestCase):
                 version = migrated_from_five.connection.execute(
                     "SELECT value FROM metadata WHERE key = 'schema_version'"
                 ).fetchone()[0]
-                self.assertEqual(version, "7")
+                self.assertEqual(version, "8")
                 migrated_from_five.connection.execute(
                     "UPDATE metadata SET value = '999' WHERE key = 'schema_version'"
                 )

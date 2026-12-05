@@ -1,4 +1,4 @@
-# AI Workspace Project
+﻿# AI Workspace Project
 
 ## 项目目标
 
@@ -69,7 +69,7 @@
 - SQLite FTS5 对中文按连续 CJK 串分词，中文任务串直接 Text Search 基本不会命中；中文语义定位依赖 Semantic Layer 与 ContextEngine 语义扩展。
 - 控制台是标准库 JSON HTTP API 加原生 HTML/CSS/JS，无框架、无构建步骤、无外部 CDN，仅允许回环地址且无认证。
 - Git History、复杂 Git rename、文档过期检测、Token 异常检测和多进程写入协调仍属于增强项。
-- Index schema 已升级到版本 7；版本 2/3/4/5/6 数据库只做结构补齐和版本提升，不提供通用历史迁移工具；其他旧版本需要重新建立。
+- Index schema 已升级到版本 8；版本 2/3/4/5/6/7 数据库只做结构补齐和版本提升，不提供通用历史迁移工具；其他旧版本需要重新建立。
 - Semantic Layer 当前为 v0.1 持久化事实层；Problem 创建入口是受信任管理 API，不代表已经具备 Human 身份认证或确认工作流。
 - Semantic Layer 不自动裁决 Goal 冲突、模块必要性、最优性、合并拆分或 Mathematical Problem 修改。
 - 没有 LLM Provider、Embedding、向量数据库、WebSocket 或 IDE 集成。

@@ -1,4 +1,4 @@
-# AI ↔ Workspace 当前流程图
+﻿# AI ↔ Workspace 当前流程图
 
 > 生成于 2026-12-06。图片由 `scripts/render_flow_svg.py` 确定性生成（无第三方依赖、无 CDN）：
 > [`AI_WORKSPACE_FLOW.svg`](AI_WORKSPACE_FLOW.svg) / [`AI_WORKSPACE_FLOW.png`](AI_WORKSPACE_FLOW.png)
@@ -40,7 +40,7 @@
 |---|---|---|
 | **端点整形层**<br>`DASHBOARD/backend/agent_view.py` | `context` 8KB、`impact` 4KB、`uml` 4KB、`events` 3.5KB、`capabilities` 3.5KB、`map` 3KB | 六端点合计 259,930 → 16,210 字符（**-94%**）；每响应带 `_budget{chars, cap, truncated, within_cap}`；默认不含正文，`include_content: true` 可要回 |
 | **Gateway**<br>`CORE/gateway` + `CORE/protocol` | 6 个 op：`search / describe / read / relate / history / status`；`read` 支持 `windows`（1–8 段）与 `targets`（1–8 对象） | 预算五项：总 token / 文件数 / 读次数 / 单文件 token / 请求数；敏感路径屏蔽、项目隔离、每次读写审计与用量；**缺口：Agent 请求共用永久会话 `workspace-console`（100 万 token / 5000 读），预算实际不生效，也不知道"本任务给过什么"** |
-| **Index**<br>`CORE/index` | 注册 / 扫描 / 代码索引 / `refresh_paths` / 搜索四模式 / `list_symbols` | schema v7；主库现状 2,397 活跃文件、3,878 符号、11,859 关系；Python AST 给符号行号与 `imports/calls/tests/contains`；**限制：非 Python 只有文件级、FTS5 中文分词差** |
+| **Index**<br>`CORE/index` | 注册 / 扫描 / 代码索引 / `refresh_paths` / 搜索四模式 / `list_symbols` | schema v8；主库现状 2,397 活跃文件、3,878 符号、11,859 关系；Python AST 给符号行号与 `imports/calls/tests/contains`；**限制：非 Python 只有文件级、FTS5 中文分词差** |
 | **Semantic**<br>`CORE/semantic` | P / G / M / I + 受控形状关系（`implements`、`realized_by`、`depends_on`、`shares_data_with`） | append-only，24 个触发器连 UPDATE 都 ABORT；漂移只报不裁决；归属在 `workspace_ownership`（`owner`/`previous_owner`），跨 owner 修改被拒；主库现状 2 问题 / 11 目标 / 45 模块 / 117 实现 |
 | **Kernel**<br>`CORE/kernel` | 16 个命令：goal 增删改、module 增删改、implementation 建绑、`create_relation`、`declare_module(s)`、`derive_module_relations`、`change/transfer_ownership`、`record_file_change(s)` | 命令成功才发 Event；`impact` 是**反向依赖闭包**（谁依赖我）；模块边界建议用约束图划分，输出 `modularity / cohesion / coupling / boundary_score`——LibFlow 实测 7 模块、modularity **0.134**、平均内聚 **0.391**、平均耦合 **0.559**（其中 4 个是单文件碎片） |
 

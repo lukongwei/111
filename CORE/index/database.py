@@ -222,6 +222,19 @@ CREATE TABLE IF NOT EXISTS gateway_file_usage (
     PRIMARY KEY(session_id, project_id, file_id)
 );
 
+-- 任务级工作集：记录"这一段内容本任务已经给过"，重复请求只回指针不回正文。
+-- 只有显式带 session 的请求会写这张表（控制台 UI 不受影响）。
+CREATE TABLE IF NOT EXISTS gateway_deliveries (
+    session_id TEXT NOT NULL,
+    project_id TEXT NOT NULL,
+    object_id TEXT NOT NULL,
+    range_key TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    delivered_seq INTEGER NOT NULL,
+    delivered_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY(session_id, project_id, object_id, range_key, content_hash)
+);
+
 CREATE TABLE IF NOT EXISTS semantic_problems (
     problem_id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
@@ -566,7 +579,7 @@ CREATE TRIGGER IF NOT EXISTS agent_behavior_log_no_delete
 BEFORE DELETE ON agent_behavior_log BEGIN SELECT RAISE(ABORT, 'agent behavior log is append-only'); END;
 """
 
-SCHEMA_VERSION = "7"
+SCHEMA_VERSION = "8"
 
 
 class IndexDatabase:
@@ -584,7 +597,7 @@ class IndexDatabase:
         existing_version = self.connection.execute(
             "SELECT value FROM metadata WHERE key = 'schema_version'"
         ).fetchone()
-        if existing_version is not None and existing_version["value"] in {"2", "3", "4", "5", "6"}:
+        if existing_version is not None and existing_version["value"] in {"2", "3", "4", "5", "6", "7"}:
             self.connection.execute(
                 "UPDATE metadata SET value = ? WHERE key = 'schema_version'", (SCHEMA_VERSION,)
             )

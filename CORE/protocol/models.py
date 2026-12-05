@@ -41,6 +41,9 @@ class GatewayRequest:
     #: 一次读取多个对象：`[{"id": "F-1", "windows": [...]}, {"id": "F-2"}]`。
     #: 动机：一次调用只给一个对象 = 一步一个往返；批量读把"取 5 个文件"压成一步。
     targets: tuple[dict[str, object], ...] | None = None
+    #: 任务级会话名（例如实验的一次 Run）。带上它就切到独立预算 + 独立工作集，
+    #: 同一段内容在同一任务里只下发一次；不带则沿用进程/控制台会话。
+    session: str | None = None
 
     @property
     def line_window(self) -> tuple[int, int] | None:
@@ -57,7 +60,7 @@ class GatewayRequest:
         allowed = {
             "op", "project_id", "agent", "task", "query", "scope", "id",
             "relation", "mode", "limit", "language", "start_line", "end_line",
-            "windows", "targets",
+            "windows", "targets", "session",
         }
         unknown = set(payload) - allowed
         if unknown:
