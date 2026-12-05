@@ -1,0 +1,68 @@
+{
+  "lab_root": "C:\\dsh-lab\\e1",
+  "task_card": "C:\\dsh-lab\\e1\\spec\\MAINTENANCE.md",
+  "workspace_port": 8802,
+  "generated_by": "make_e1_addenda.py",
+  "runs": [
+    {
+      "run": "run-01-off",
+      "arm": "off",
+      "pair": 1,
+      "position": "first",
+      "project": null,
+      "file": "run-01-off.md",
+      "sha256": "ce68a6490ada4d804ab18127e80f1902d6f044848a99b26dc41d38ae745ab50e",
+      "bytes": 1472
+    },
+    {
+      "run": "run-02-on",
+      "arm": "on",
+      "pair": 1,
+      "position": "second",
+      "project": "P-000001",
+      "file": "run-02-on.md",
+      "sha256": "153b24930c140ad7a4ad683d6a1823903a7806cf34172caad85639ecc5776e2d",
+      "bytes": 2916
+    },
+    {
+      "run": "run-03-on",
+      "arm": "on",
+      "pair": 2,
+      "position": "first",
+      "project": "P-000002",
+      "file": "run-03-on.md",
+      "sha256": "9c13ea4bb2afd05fe39717f5b67b751ccfd5c10881e2788d56c996300ab7a27c",
+      "bytes": 2916
+    },
+    {
+      "run": "run-04-off",
+      "arm": "off",
+      "pair": 2,
+      "position": "second",
+      "project": null,
+      "file": "run-04-off.md",
+      "sha256": "17a3d217052ac460e9aeedaff98b4b51b6debddab07c1bd0c9c8fa495daf4361",
+      "bytes": 1472
+    },
+    {
+      "run": "run-05-off",
+      "arm": "off",
+      "pair": 3,
+      "position": "first",
+      "project": null,
+      "file": "run-05-off.md",
+      "sha256": "5c440275855fa9947a125d076ddcbfd18d1c93ba9af47390ab487587c4adc5e7",
+      "bytes": 1472
+    },
+    {
+      "run": "run-06-on",
+      "arm": "on",
+      "pair": 3,
+      "position": "second",
+      "project": "P-000003",
+      "file": "run-06-on.md",
+      "sha256": "21ff3b9f6211772059df761f396bf6669f4f7f46298350d35b0289493cd2cf05",
+      "bytes": 2916
+    }
+  ]
+}

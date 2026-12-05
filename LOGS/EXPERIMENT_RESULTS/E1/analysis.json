@@ -1,0 +1,204 @@
+{
+  "pairs": 3,
+  "quality": {
+    "off": [
+      14,
+      14,
+      14
+    ],
+    "on": [
+      14,
+      14,
+      14
+    ],
+    "red_line_ok": true
+  },
+  "endpoints": {
+    "t_billed": {
+      "available": true,
+      "log_diffs": [
+        0.2933427624472529,
+        0.5637604638120085,
+        0.4380500743595438
+      ],
+      "geometric_mean_ratio": 1.5399004429071872,
+      "effect": 0.5399004429071872,
+      "ci_level": 0.95,
+      "ci_ratio": [
+        1.3409023226336243,
+        1.7572682346176882
+      ],
+      "excludes_one": true,
+      "direction": "增加"
+    },
+    "llm_ms": {
+      "available": true,
+      "log_diffs": [
+        0.018537315581792817,
+        0.4869691956861225,
+        0.34293614340332257
+      ],
+      "geometric_mean_ratio": 1.3268586327639307,
+      "effect": 0.3268586327639307,
+      "ci_level": 0.975,
+      "ci_ratio": [
+        1.018710198224056,
+        1.6273764783906268
+      ],
+      "excludes_one": true,
+      "direction": "增加"
+    },
+    "tool_ms": {
+      "available": true,
+      "log_diffs": [
+        0.103904125547349,
+        0.3214949078814184,
+        0.11730242257498474
+      ],
+      "geometric_mean_ratio": 1.1982959253414598,
+      "effect": 0.1982959253414598,
+      "ci_level": 0.975,
+      "ci_ratio": [
+        1.1094940776788174,
+        1.379187983019484
+      ],
+      "excludes_one": true,
+      "direction": "增加"
+    }
+  },
+  "per_pair": [
+    {
+      "pair": 1,
+      "t_billed": {
+        "off": 469570.4,
+        "on": 629648.04,
+        "ratio": 1.3409023226336243
+      },
+      "steps": {
+        "off": 92.0,
+        "on": 117.0,
+        "ratio": 1.2717391304347827
+      },
+      "llm_ms": {
+        "off": 278725.0,
+        "on": 283940.0,
+        "ratio": 1.018710198224056
+      },
+      "tool_ms": {
+        "off": 43564.0,
+        "on": 48334.0,
+        "ratio": 1.1094940776788174
+      },
+      "cost_cny": {
+        "off": 0.4696,
+        "on": 0.6296
+      },
+      "workspace": {
+        "workspace_calls": 17,
+        "read_calls": 13,
+        "write_calls": 4,
+        "by_endpoint": {
+          "uml": 6,
+          "command": 4,
+          "request": 3,
+          "capabilities": 1,
+          "context": 1,
+          "impact": 1,
+          "events": 1
+        },
+        "consulted_before_first_edit": true,
+        "reasoning_coverage": 0.564,
+        "verdict": "used_workspace"
+      }
+    },
+    {
+      "pair": 2,
+      "t_billed": {
+        "off": 475159.4,
+        "on": 834982.52,
+        "ratio": 1.7572682346176882
+      },
+      "steps": {
+        "off": 101.0,
+        "on": 149.0,
+        "ratio": 1.4752475247524752
+      },
+      "llm_ms": {
+        "off": 217128.0,
+        "on": 353349.0,
+        "ratio": 1.6273764783906268
+      },
+      "tool_ms": {
+        "off": 45935.0,
+        "on": 63353.0,
+        "ratio": 1.379187983019484
+      },
+      "cost_cny": {
+        "off": 0.4752,
+        "on": 0.835
+      },
+      "workspace": {
+        "workspace_calls": 33,
+        "read_calls": 23,
+        "write_calls": 10,
+        "by_endpoint": {
+          "command": 10,
+          "uml": 9,
+          "request": 7,
+          "events": 5,
+          "context": 3,
+          "impact": 2,
+          "capabilities": 1
+        },
+        "consulted_before_first_edit": true,
+        "reasoning_coverage": 0.497,
+        "verdict": "used_workspace"
+      }
+    },
+    {
+      "pair": 3,
+      "t_billed": {
+        "off": 423256.84,
+        "on": 655913.72,
+        "ratio": 1.549682504835598
+      },
+      "steps": {
+        "off": 88.0,
+        "on": 115.0,
+        "ratio": 1.3068181818181819
+      },
+      "llm_ms": {
+        "off": 191127.0,
+        "on": 269313.0,
+        "ratio": 1.409078780078168
+      },
+      "tool_ms": {
+        "off": 42086.0,
+        "on": 47324.0,
+        "ratio": 1.1244594401938888
+      },
+      "cost_cny": {
+        "off": 0.4233,
+        "on": 0.6559
+      },
+      "workspace": {
+        "workspace_calls": 19,
+        "read_calls": 14,
+        "write_calls": 5,
+        "by_endpoint": {
+          "uml": 6,
+          "command": 5,
+          "request": 3,
+          "events": 3,
+          "capabilities": 1,
+          "context": 1,
+          "impact": 1
+        },
+        "consulted_before_first_edit": true,
+        "reasoning_coverage": 0.783,
+        "verdict": "used_workspace"
+      }
+    }
+  ],
+  "verdict": "cost_regression"
+}

@@ -98,8 +98,9 @@ def append(argv: list[str]) -> int:
     parser.add_argument("--pair", type=int, required=True)
     parser.add_argument("--position", required=True, choices=["first", "second"])
     parser.add_argument("--session", required=True)
-    parser.add_argument("--commit", required=True)
-    parser.add_argument("--tree", required=True)
+    parser.add_argument("--commit", required=True, help="起点 commit（两臂必须相同）")
+    parser.add_argument("--tree", required=True, help="起点树哈希（两臂必须相同）")
+    parser.add_argument("--result-commit", default=None, help="该 Run 结束时的提交（可不同）")
     parser.add_argument("--addendum", required=True)
     parser.add_argument("--probes", default=None)
     parser.add_argument("--trace", default=None)
@@ -140,6 +141,7 @@ def append(argv: list[str]) -> int:
         "env": {
             "commit": args.commit,
             "tree_hash": args.tree,
+            "result_commit": args.result_commit,
             "addendum": Path(args.addendum).name,
             "addendum_sha256": sha256_file(Path(args.addendum)),
             "project_id": args.project_id,

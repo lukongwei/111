@@ -66,6 +66,12 @@
 
 ## 实验系统明确限制
 
+- **E1 结论（2026-12-06，n=3 配对，LibFlow 续借任务）**：产品口径下（Workspace 可用 + 必须同步语义层）
+  token 计费成本为对照组的 **1.54 倍**（95% CI 1.34–1.76），模型时间 1.33×、工具时间 1.20×，
+  质量持平（两臂独立探针均 14/14）。三次 ON 运行都"先查影响面再改"，三次 OFF 无泄漏。
+  详见 [`LOGS/EXPERIMENT_RESULTS/E1_RESULT.md`](LOGS/EXPERIMENT_RESULTS/E1_RESULT.md)。
+  限制：n=3、夹具 2.6k 行且文档新鲜、产品口径把"检索"与"记账"捆在一起、应用层操作化而非工具级强制。
+
 - 没有 LLM Provider：内置 `reference-replay-agent` 是确定性参考夹具，重放 Task Card 上的
   `reference_plan`（实验配置，不属于 Prompt，也永远不会发送给 Agent）。它的数字只能验证
   `Run → Trace → Cache → Analyze → GUI` 全链路，不能作为真实 LLM 实验结论。

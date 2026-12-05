@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -53,10 +54,13 @@ RENEW_COMMANDS = ("renew", "renew-loan", "renew_loan", "extend", "renewal")
 
 
 def run(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess:
-    # errors="replace"：子进程的 python 在 Windows 上按 GBK 输出，
-    # 强制 utf-8 解码会在读取线程里抛 UnicodeDecodeError（实测踩到）。
+    # 子进程按 GBK 输出时，强制 utf-8 解码会把中文变成替换字符，
+    # 判定"输出里有没有『续借』"这类检查会假失败（实测踩到）。
+    # 所以给子进程统一设 PYTHONIOENCODING=utf-8，并容错解码。
+    environment = dict(os.environ)
+    environment["PYTHONIOENCODING"] = "utf-8"
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
+                          encoding="utf-8", errors="replace", env=environment)
 
 
 def renew_column(db_path: Path) -> str | None:
@@ -297,8 +301,30 @@ def check(arm: str) -> dict:
             option = word.strip("-[],")
             break
     if option:
-        result = cli("loans", f"--{option}")
-        record("查询能过滤可续借", result.returncode == 0, f"--{option} exit={result.returncode}")
+        # 规格只要求"能区分并过滤"，**没有规定开关名，也没规定是否带值、取值是什么**。
+        # 所以：先从 help 里把该开关的 {choices} 抽出来，再依次试裸开关与每种取值。
+        # 历史坑 #8：不要因为命名或格式差异把它算成实现失败。
+        choices: list[str] = []
+        marker = f"--{option}"
+        index = help_text.find(marker)
+        if index >= 0:
+            tail = help_text[index + len(marker):].lstrip()
+            if tail.startswith("{"):
+                raw = tail[1:].split("}", 1)[0]
+                choices = [entry.strip() for entry in raw.split(",") if entry.strip()]
+        values = [*choices, *[entry.replace("_", "-") for entry in choices],
+                  "renewable", "yes", "true", "1", "all"]
+        attempts = [["loans", f"--{option}"]]
+        attempts += [["loans", f"--{option}", value] for value in values]
+        attempts.append(["loans", f"--{option}=yes"])
+        worked = None
+        for attempt in attempts:
+            candidate = cli(*attempt)
+            if candidate.returncode == 0:
+                worked = attempt
+                break
+        record("查询能过滤可续借", worked is not None,
+               f"{' '.join(worked)} exit=0" if worked else f"试过 {[a[1:] for a in attempts]}")
     else:
         record("查询能过滤可续借", False, f"loans --help 里没有续借相关选项：{help_text[:120]}")
 

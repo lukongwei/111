@@ -8,12 +8,12 @@
 
 | 路径 | 内容 |
 |---|---|
+| `E1_RESULT.md` | **E1 结果**：n=3 配对，Workspace 让 token 成本 +54%（95% CI 1.34–1.76），质量持平 |
+| `E1/` | E1 台账（`runs.jsonl`、run_seq 1–6）、`analysis.json`、六份运行说明、六个臂的 git bundle |
 | `ARCHIVE.md` | 旧三轮的数字与作废理由（删除前摘要） |
 | `grade_semantics.json` | 语义层审计（`grade_semantics.py` 第一次跑通的结果，对象 P-000015） |
-| `bundles/*.bundle` | 各臂完整 git 历史，`git clone <bundle> <dir>` 可还原 |
-| `raw/sessions/*.zstd` | 多帧 zstd 原始会话轨迹（逐帧解，一次解不开） |
-| `raw/projcache/*.json` | 会话用量汇总 |
-| `E1/runs.jsonl` | **待建**：新实验的时序台账（每次 Run 一行，`run_seq` 单调递增） |
+| `bundles/*.bundle` | 旧轮次各臂完整 git 历史 |
+| `raw/sessions/*.zstd` | 旧轮次多帧 zstd 原始会话轨迹 |
 
 ## 二、新实验的口径
 
