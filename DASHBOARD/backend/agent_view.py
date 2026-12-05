@@ -32,6 +32,8 @@ CAPS: dict[str, int] = {
     "events": 3_500,
     # 白名单砍完仍有结构开销（3 张图 × 3 节点），实测 3.5k 左右，所以上限定 4k。
     "uml": 4_000,
+    # 文件地图：一次注入要能塞进开局指导文本，所以压得更狠。
+    "map": 3_000,
 }
 
 #: 保留的元信息：调用方可以据此判断"我给的是指针还是全文"。
@@ -169,6 +171,30 @@ def _whitelist(payload: Any, keys: tuple[str, ...]) -> Any:
     if isinstance(payload, dict):
         return {key: payload[key] for key in keys if key in payload}
     return payload
+
+
+def shape_map(data: dict) -> dict:
+    """文件地图：路径 + 为什么相关 + 关键符号行号，压到一次注入能承受的大小。"""
+
+    files = []
+    for item in (data.get("files") or [])[:8]:
+        entry = {key: item[key] for key in ("id", "path", "score", "why") if key in item}
+        symbols = []
+        for symbol in (item.get("symbols") or [])[:6]:
+            if not isinstance(symbol, dict) or not symbol.get("name"):
+                continue
+            start = symbol.get("start_line")
+            end = symbol.get("end_line")
+            symbols.append(f"{symbol['name']}@{start}-{end}" if start else str(symbol["name"]))
+        entry["symbols"] = symbols
+        files.append(entry)
+    result = {
+        "task": data.get("task"),
+        "project_id": data.get("project_id"),
+        "files": files,
+        "note": data.get("note"),
+    }
+    return fit(result, "map")
 
 
 def shape_uml(data: dict) -> dict:

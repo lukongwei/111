@@ -228,6 +228,35 @@ Invoke-RestMethod -Method Post `
 `windows` 不能与 `start_line`/`end_line` 同时使用；越界或空数组会明确报错。
 动机：E2 实测「只读窗口」生效后 Agent 变成一段一段地取，步数 +32%——合并成一次请求把取数次数降回去。
 
+更进一步，`read` 还支持**一次读多个对象**（1–8 个，每个可带自己的窗口或行范围）：
+
+```json
+{"op": "read", "project_id": "P-000001", "agent": "a",
+ "targets": [{"id": "F-000008", "start_line": 10, "end_line": 40},
+             {"id": "F-000009"},
+             {"id": "F-000010", "windows": [{"start_line": 1, "end_line": 20}]}]}
+```
+
+返回 `{"kind": "batch", "items": [...], "tokens": ...}`，预算按总量记一次。
+
+### `POST /api/agent/map`：一次调用拿到文件地图
+
+定位原本要 `capabilities → context → impact×N → read×N` 四五步；这个端点把定位压成一步：
+
+```json
+{"project_id": "P-000001", "task": "给借阅增加续借能力", "max_files": 8}
+```
+
+返回 `{task, project_id, files: [{id, path, score, why, symbols: ["name@起-止"]}], note, _budget}`，
+上限 3 KB。`note` 明确写了"地图不保证完整；缺文件用 `op=search` 定位，正文按本地路径自己读"。
+实测 LibFlow（35 文件）：
+
+```text
+8 个候选文件、每文件最多 6 个符号行号，整包 2,171 字符
+```
+
+设计意图是「服务端只负责定位，Agent 用本地路径读正文」——保留文件完整性，避免把正文搬进上下文。
+
 控制台 UI 不受影响：它读 `/api/console/*`，仍是完整数据。
 
 ## Workspace Kernel Phase 1

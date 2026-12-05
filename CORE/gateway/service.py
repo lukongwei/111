@@ -99,8 +99,8 @@ class ContextGateway:
                 raise GatewayError("describe 需要 id")
             return self._describe(request.project_id, request.id)
         if request.op == "read":
-            if not request.id:
-                raise GatewayError("read 需要 id")
+            if not request.id and not request.targets:
+                raise GatewayError("read 需要 id 或 targets")
             return self._read(request)
         if request.op == "relate":
             if not request.id:
@@ -139,6 +139,8 @@ class ContextGateway:
             return {"kind": "symbol", **symbol}
 
     def _read(self, request: GatewayRequest) -> dict[str, object]:
+        if request.targets:
+            return self._read_targets(request)
         try:
             symbol = self.index.get_symbol(request.id or "")
         except KeyError:
@@ -218,14 +220,88 @@ class ContextGateway:
                 "content": text,
             })
         tokens = max(1, (total_chars + 3) // 4)
-        self._charge_read(request, file_id, tokens)
+        self._charge_read(request, [file_id], tokens)
         return {
             "kind": "lines", "id": file_id, "path": path, "windows": slices,
             "tokens": tokens, "total_lines": len(content.splitlines()),
         }
 
-    def _charge_read(self, request: GatewayRequest, file_id: str, tokens: int) -> None:
-        """按预算记账：单个文件 token、总会话 token、文件数。"""
+    def _read_targets(self, request: GatewayRequest) -> dict[str, object]:
+        """一次请求读多个对象（最多 8 个），每个对象可带自己的窗口。
+
+        动机：一次调用只给一个对象 = 一步一个往返，而每一步都要重发整段前缀。
+        E2 实测 49 次网关读里 35 次是"再取一段"；批量读能把几十步压成几步。
+        """
+
+        self._reserve_read(request)
+        items: list[dict[str, object]] = []
+        file_ids: list[str] = []
+        total_chars = 0
+        for target in request.targets or ():
+            object_id = str(target.get("id") or "")
+            try:
+                symbol = self.index.get_symbol(object_id)
+            except KeyError:
+                symbol = None
+            if symbol is not None:
+                if symbol["project_id"] != request.project_id:
+                    raise GatewayError("Symbol 不属于当前项目")
+                self._assert_file_id_allowed(symbol["file_id"])
+                file = self.index.get_file(symbol["file_id"])
+                content = self._read_path(request.project_id, file.current_path, file.file_id)
+                windows = target.get("windows") or ()
+                if windows:
+                    slices = [self._slice_lines(content, w["start_line"], w["end_line"]) for w in windows]
+                    text = "\n".join(slices)
+                    entry: dict[str, object] = {
+                        "kind": "lines", "id": object_id, "path": file.current_path,
+                        "windows": [
+                            {"start_line": w["start_line"], "end_line": w["end_line"], "content": s}
+                            for w, s in zip(windows, slices)
+                        ],
+                    }
+                else:
+                    start = int(target.get("start_line") or symbol["start_line"])
+                    end = int(target.get("end_line") or symbol["end_line"])
+                    text = self._slice_lines(content, start, end)
+                    entry = {"kind": "symbol", "id": object_id, "path": file.current_path,
+                             "start_line": start, "end_line": end, "content": text}
+            else:
+                file = self.index.get_file(object_id)
+                if file.project_id != request.project_id:
+                    raise GatewayError("文件不属于当前项目")
+                self._assert_file_id_allowed(file.file_id)
+                content = self._read_path(request.project_id, file.current_path, file.file_id)
+                windows = target.get("windows") or ()
+                if windows:
+                    slices = [self._slice_lines(content, w["start_line"], w["end_line"]) for w in windows]
+                    text = "\n".join(slices)
+                    entry = {
+                        "kind": "lines", "id": object_id, "path": file.current_path,
+                        "windows": [
+                            {"start_line": w["start_line"], "end_line": w["end_line"], "content": s}
+                            for w, s in zip(windows, slices)
+                        ],
+                    }
+                else:
+                    start = int(target.get("start_line") or 1)
+                    end = int(target.get("end_line") or len(content.splitlines()) or 1)
+                    text = self._slice_lines(content, start, end)
+                    entry = {"kind": "lines", "id": object_id, "path": file.current_path,
+                             "start_line": start, "end_line": end, "content": text}
+            total_chars += len(text)
+            file_ids.append(file.file_id)
+            items.append(entry)
+
+        tokens = max(1, (total_chars + 3) // 4)
+        self._charge_read(request, file_ids, tokens)
+        return {"kind": "batch", "items": items, "tokens": tokens}
+
+    def _charge_read(self, request: GatewayRequest, file_ids: list[str], tokens: int) -> None:
+        """按预算记账：单次请求 token、总会话 token、文件数。
+
+        `file_ids` 是列表：一次批量读可能涉及多个文件，每个文件都要计入 max_files。
+        """
 
         if tokens > self.budget.max_single_file_tokens:
             raise GatewayError("超过 max_single_file_tokens")
@@ -233,24 +309,27 @@ class ContextGateway:
             row = self._usage_row(request.project_id)
             if row["token_count"] + tokens > self.budget.max_total_tokens:
                 raise GatewayError("超过 max_total_tokens")
-            file_exists = self.connection.execute(
-                "SELECT 1 FROM gateway_file_usage WHERE session_id = ? AND project_id = ? AND file_id = ?",
-                (self.session_id, request.project_id, file_id),
-            ).fetchone()
             file_count = self.connection.execute(
                 "SELECT COUNT(*) FROM gateway_file_usage WHERE session_id = ? AND project_id = ?",
                 (self.session_id, request.project_id),
             ).fetchone()[0]
-            if not file_exists and file_count >= self.budget.max_files:
-                raise GatewayError("超过 max_files")
+            for file_id in file_ids:
+                file_exists = self.connection.execute(
+                    "SELECT 1 FROM gateway_file_usage WHERE session_id = ? AND project_id = ? AND file_id = ?",
+                    (self.session_id, request.project_id, file_id),
+                ).fetchone()
+                if not file_exists:
+                    if file_count >= self.budget.max_files:
+                        raise GatewayError("超过 max_files")
+                    file_count += 1
+                self.connection.execute(
+                    "INSERT OR IGNORE INTO gateway_file_usage(session_id, project_id, file_id) VALUES (?, ?, ?)",
+                    (self.session_id, request.project_id, file_id),
+                )
             self.connection.execute(
                 "UPDATE gateway_usage SET token_count = token_count + ? "
                 "WHERE session_id = ? AND project_id = ?",
                 (tokens, self.session_id, request.project_id),
-            )
-            self.connection.execute(
-                "INSERT OR IGNORE INTO gateway_file_usage(session_id, project_id, file_id) VALUES (?, ?, ?)",
-                (self.session_id, request.project_id, file_id),
             )
             self.connection.commit()
 
@@ -259,7 +338,7 @@ class ContextGateway:
         start_line: int | None = None, end_line: int | None = None,
     ):
         tokens = max(1, (len(content) + 3) // 4)
-        self._charge_read(request, file_id, tokens)
+        self._charge_read(request, [file_id], tokens)
         result: dict[str, object] = {
             "kind": kind, "id": object_id, "path": path, "content": content,
             "tokens": tokens, "total_lines": len(content.splitlines()),

@@ -110,6 +110,23 @@ class AgentApiTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertFalse(payload["ok"])
 
+    def test_agent_map_returns_file_map_in_one_call(self) -> None:
+        status, payload = self.request("POST", "/api/agent/map", {
+            "project_id": self.project.project_id,
+            "task": "interest score",
+            "max_files": 4,
+        })
+        self.assertEqual(status, 200)
+        data = payload["data"]
+        self.assertEqual(data["project_id"], self.project.project_id)
+        self.assertGreaterEqual(len(data["files"]), 1)
+        first = data["files"][0]
+        self.assertIn("path", first)
+        self.assertIn("why", first)
+        self.assertIn("symbols", first)
+        self.assertIn("_budget", data)
+        self.assertLessEqual(data["_budget"]["chars"], data["_budget"]["cap"] + 200)
+
 
 if __name__ == "__main__":
     unittest.main()

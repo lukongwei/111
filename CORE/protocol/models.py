@@ -38,6 +38,9 @@ class GatewayRequest:
     #: 为什么需要：E2 实测指导文本让 Agent 改成"按窗口读"，但一次一段导致步数 +32%；
     #: 合并成一次请求能把步数降回去，同时保留每段的边界。
     windows: tuple[dict[str, int], ...] | None = None
+    #: 一次读取多个对象：`[{"id": "F-1", "windows": [...]}, {"id": "F-2"}]`。
+    #: 动机：一次调用只给一个对象 = 一步一个往返；批量读把"取 5 个文件"压成一步。
+    targets: tuple[dict[str, object], ...] | None = None
 
     @property
     def line_window(self) -> tuple[int, int] | None:
@@ -53,7 +56,8 @@ class GatewayRequest:
     def from_dict(cls, payload: dict[str, Any]) -> "GatewayRequest":
         allowed = {
             "op", "project_id", "agent", "task", "query", "scope", "id",
-            "relation", "mode", "limit", "language", "start_line", "end_line", "windows",
+            "relation", "mode", "limit", "language", "start_line", "end_line",
+            "windows", "targets",
         }
         unknown = set(payload) - allowed
         if unknown:
@@ -104,6 +108,60 @@ class GatewayRequest:
                     raise ValueError(f"windows[{index}] 的 end_line 不能小于 start_line")
                 normalized.append({"start_line": item["start_line"], "end_line": item["end_line"]})
             payload = {**payload, "windows": tuple(normalized)}
+
+        targets = payload.get("targets")
+        if targets is not None:
+            if any(payload.get(key) is not None for key in ("id", "windows", "start_line", "end_line")):
+                raise ValueError("targets 不能与 id/windows/start_line/end_line 同时使用")
+            if not isinstance(targets, list) or not targets:
+                raise ValueError("targets 必须是非空数组")
+            if len(targets) > 8:
+                raise ValueError("targets 最多 8 个")
+            normalized_targets: list[dict[str, object]] = []
+            for index, item in enumerate(targets):
+                if not isinstance(item, dict):
+                    raise ValueError(f"targets[{index}] 必须是对象")
+                unknown = set(item) - {"id", "start_line", "end_line", "windows"}
+                if unknown:
+                    raise ValueError(f"targets[{index}] 含未知字段: {sorted(unknown)}")
+                object_id = item.get("id")
+                if not isinstance(object_id, str) or not object_id:
+                    raise ValueError(f"targets[{index}].id 必须是非空字符串")
+                entry: dict[str, object] = {"id": object_id}
+                if item.get("windows") is not None:
+                    if item.get("start_line") is not None or item.get("end_line") is not None:
+                        raise ValueError(f"targets[{index}] 不能同时给 windows 与 start_line/end_line")
+                    raw_windows = item["windows"]
+                    if not isinstance(raw_windows, list) or not raw_windows:
+                        raise ValueError(f"targets[{index}].windows 必须是非空数组")
+                    if len(raw_windows) > 8:
+                        raise ValueError(f"targets[{index}].windows 最多 8 段")
+                    parsed = []
+                    for w_index, window in enumerate(raw_windows):
+                        if not isinstance(window, dict):
+                            raise ValueError(f"targets[{index}].windows[{w_index}] 必须是对象")
+                        if set(window) - {"start_line", "end_line"}:
+                            raise ValueError(f"targets[{index}].windows[{w_index}] 含未知字段")
+                        for key in ("start_line", "end_line"):
+                            value = window.get(key)
+                            if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+                                raise ValueError(f"targets[{index}].windows[{w_index}].{key} 必须是 >=1 的整数")
+                        if window["end_line"] < window["start_line"]:
+                            raise ValueError(f"targets[{index}].windows[{w_index}] 的 end_line 不能小于 start_line")
+                        parsed.append({"start_line": window["start_line"], "end_line": window["end_line"]})
+                    entry["windows"] = tuple(parsed)
+                else:
+                    start = item.get("start_line")
+                    end = item.get("end_line")
+                    for key, value in (("start_line", start), ("end_line", end)):
+                        if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < 1):
+                            raise ValueError(f"targets[{index}].{key} 必须是 >=1 的整数")
+                    if start is not None:
+                        entry["start_line"] = start
+                    if end is not None:
+                        entry["end_line"] = end
+                normalized_targets.append(entry)
+            payload = {**payload, "targets": tuple(normalized_targets)}
         return cls(**payload)
 
 

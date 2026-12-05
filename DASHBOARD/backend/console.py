@@ -590,6 +590,46 @@ class ConsoleService:
             "total_tokens": package.total_tokens,
         }
 
+    def agent_map(
+        self, project_id: str, task: str, max_files: int = 8,
+    ) -> dict[str, object]:
+        """一次调用给出"要改哪些文件、每个文件的关键符号在哪几行"。
+
+        动机：定位原本要 capabilities → context → impact×N → read×N 四五步，
+        每步都是一次模型往返。这里把"定位"压成一次调用，正文仍由 Agent 自己读。
+        """
+
+        package = self._assemble_context(
+            project_id, task, "external-agent", min(max(max_files, 1), 8),
+        )
+        files: list[dict[str, object]] = []
+        for item in package["items"]:
+            symbols = []
+            for entry in item.get("outline") or []:
+                if not isinstance(entry, dict):
+                    continue
+                name = entry.get("name") or entry.get("qualified_name")
+                if not name:
+                    continue
+                symbols.append({
+                    "name": str(name),
+                    "start_line": entry.get("start_line"),
+                    "end_line": entry.get("end_line"),
+                })
+            files.append({
+                "id": item.get("id"),
+                "path": item.get("path"),
+                "score": item.get("score"),
+                "why": item.get("reason"),
+                "symbols": symbols[:6],
+            })
+        return {
+            "task": package.get("task"),
+            "project_id": package.get("project_id"),
+            "files": files,
+            "note": "地图不保证完整；缺文件用 op=search 定位，正文按本地路径自己读。",
+        }
+
     # ------------------------------------------------------------------
     # System
     # ------------------------------------------------------------------

@@ -20,6 +20,7 @@ from .agent_view import (
     shape_context,
     shape_events,
     shape_impact,
+    shape_map,
     shape_uml,
 )
 from CORE.agent_bridge import AgentBridgeService
@@ -185,6 +186,14 @@ def make_handler(
                     elif method == "POST" and rest == ["request"]:
                         service = self._console_service(database)
                         data = service.agent_request(body)
+                    elif method == "POST" and rest == ["map"]:
+                        # 一次调用给出"改哪些文件、符号在哪几行"，把定位压成一步。
+                        service = self._console_service(database)
+                        data = shape_map(service.agent_map(
+                            self._body_text(body, "project_id"),
+                            self._body_text(body, "task"),
+                            self._body_int(body, "max_files", 8),
+                        ))
                     elif method == "POST" and rest == ["session"]:
                         bridge = AgentBridgeService(
                             database, workspace_root=workspace_root, config=config

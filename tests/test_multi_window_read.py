@@ -41,8 +41,10 @@ class MultiWindowReadTests(unittest.TestCase):
         return ContextGateway(self.index, budget=ContextBudget(**budget))
 
     def read(self, gateway: ContextGateway, request: dict) -> dict:
-        payload = {"op": "read", "project_id": self.project.project_id,
-                   "agent": "test", "id": self.file_id, **request}
+        payload = {"op": "read", "project_id": self.project.project_id, "agent": "test"}
+        if "targets" not in request:
+            payload["id"] = self.file_id
+        payload.update(request)
         response = gateway.handle(GatewayRequest.from_dict(payload))
         self.assertTrue(response.ok, response.error)
         return response.data
@@ -95,6 +97,46 @@ class MultiWindowReadTests(unittest.TestCase):
             self.read(gateway, {"windows": [
                 {"start_line": 1, "end_line": 40},
             ]})
+
+    def test_targets_read_multiple_objects_in_one_request(self) -> None:
+        other_id = self.database.connection.execute(
+            "SELECT file_id FROM files WHERE project_id = ? AND current_path = 'b.py'",
+            (self.project.project_id,),
+        ).fetchone()["file_id"]
+        data = self.read(self.gateway(), {"targets": [
+            {"id": self.file_id, "start_line": 2, "end_line": 3},
+            {"id": other_id},
+        ]})
+        self.assertEqual(data["kind"], "batch")
+        self.assertEqual(len(data["items"]), 2)
+        self.assertEqual(data["items"][0]["content"].splitlines(), ["line-02", "line-03"])
+        self.assertEqual(data["items"][1]["content"].strip(), "x = 1")
+
+    def test_targets_support_per_object_windows(self) -> None:
+        data = self.read(self.gateway(), {"targets": [
+            {"id": self.file_id, "windows": [
+                {"start_line": 1, "end_line": 2},
+                {"start_line": 30, "end_line": 31},
+            ]},
+        ]})
+        windows = data["items"][0]["windows"]
+        self.assertEqual(len(windows), 2)
+        self.assertEqual(windows[1]["content"].splitlines(), ["line-30", "line-31"])
+
+    def test_targets_reject_conflicts_and_bad_shapes(self) -> None:
+        with self.assertRaises(ValueError):
+            GatewayRequest.from_dict({"op": "read", "project_id": "P-1", "id": "F-1",
+                                      "targets": [{"id": "F-2"}]})
+        with self.assertRaises(ValueError):
+            GatewayRequest.from_dict({"op": "read", "project_id": "P-1", "targets": []})
+        with self.assertRaises(ValueError):
+            GatewayRequest.from_dict({"op": "read", "project_id": "P-1", "targets": [{"start_line": 1}]})
+        with self.assertRaises(ValueError):
+            GatewayRequest.from_dict({"op": "read", "project_id": "P-1",
+                                      "targets": [{"id": "F-1", "extra": 1}]})
+        with self.assertRaises(ValueError):
+            GatewayRequest.from_dict({"op": "read", "project_id": "P-1",
+                                      "targets": [{"id": "F-1"}] * 9})
 
 
 if __name__ == "__main__":
