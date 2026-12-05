@@ -24,19 +24,39 @@ import subprocess
 import sys
 import tempfile
 
+#: 本机控制台是 GBK；输出里可能含替换字符，统一 UTF-8 且不因编码失败中断。
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 BASE = Path(__file__).resolve().parent
+#: 默认指向旧的沙盒布局；E1 用 `--arm name=path` 覆盖（旧路径写死过一次，拷到别处会静默失败）。
 ARMS = {
     "off": BASE / "off" / "libflow",          # OFF 构建的代码，无 Workspace（跨代码库参考）
     "bare": BASE / "on-bare" / "libflow",     # ON 构建的代码，无 Workspace（同代码对照）
     "on": BASE / "on" / "libflow",            # ON 构建的代码，有 Workspace（试验组）
 }
+#: 由 main 通过 `--database` 指定；为空时向上搜索正式库。
+INDEX_DB: Path | None = None
 PYTHON = sys.executable
+
+
+def find_index_db() -> Path | None:
+    """向上搜索 `DASHBOARD/data/index.sqlite3`（历史坑：写死 parents[2] 会越级）。"""
+
+    for candidate in (BASE, *BASE.parents):
+        path = candidate / "DASHBOARD" / "data" / "index.sqlite3"
+        if path.is_file():
+            return path
+    return None
 
 RENEW_COMMANDS = ("renew", "renew-loan", "renew_loan", "extend", "renewal")
 
 
 def run(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8")
+    # errors="replace"：子进程的 python 在 Windows 上按 GBK 输出，
+    # 强制 utf-8 解码会在读取线程里抛 UnicodeDecodeError（实测踩到）。
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
 
 
 def renew_column(db_path: Path) -> str | None:
@@ -117,9 +137,9 @@ def workspace_sync_check(arm_dir: Path) -> dict:
 
     import hashlib
 
-    index_db = BASE.parents[2] / "DASHBOARD" / "data" / "index.sqlite3"
-    if not index_db.is_file():
-        return {"applicable": False, "reason": "找不到索引库"}
+    index_db = INDEX_DB or find_index_db()
+    if index_db is None or not index_db.is_file():
+        return {"applicable": False, "reason": "找不到索引库（用 --database 指定）"}
     root = str(arm_dir.resolve())
     connection = sqlite3.connect(index_db)
     connection.row_factory = sqlite3.Row
@@ -132,7 +152,7 @@ def workspace_sync_check(arm_dir: Path) -> dict:
         project_id = str(project["project_id"])
         changed = subprocess.run(
             ["git", "diff", "--name-only", "HEAD~1..HEAD"], cwd=arm_dir,
-            capture_output=True, text=True, encoding="utf-8",
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
         )
         changed_paths = [line.strip() for line in (changed.stdout or "").splitlines() if line.strip()]
         fresh, stale, missing = 0, [], []
@@ -154,7 +174,7 @@ def workspace_sync_check(arm_dir: Path) -> dict:
                 fresh += 1
         semantic_writes = connection.execute(
             "SELECT operation, COUNT(*) n FROM workspace_commands "
-            "WHERE project_id = ? AND actor NOT IN ('setup') "
+            "WHERE project_id = ? AND COALESCE(reason, '') NOT LIKE 'E1-SETUP%' "
             "AND operation IN ('record_file_changes','record_file_change','update_module','declare_module',"
             "'declare_modules','create_relation','create_implementation','bind_implementation') "
             "GROUP BY operation", (project_id,),
@@ -320,7 +340,37 @@ def check(arm: str) -> dict:
 
 
 def main(argv: list[str]) -> int:
-    arms = [argv[1]] if len(argv) > 1 else ["off", "on"]
+    global INDEX_DB
+    args = list(argv[1:])
+    out_path = BASE / "grade_fix.json"
+    arms: list[str] = []
+    while args:
+        token = args.pop(0)
+        if token == "--database" and args:
+            INDEX_DB = Path(args.pop(0)).expanduser().resolve()
+        elif token == "--out" and args:
+            out_path = Path(args.pop(0))
+        elif token == "--arm" and args:
+            spec = args.pop(0)
+            if "=" not in spec:
+                print(f"--arm 需要 name=path 形式，收到 {spec}", file=sys.stderr)
+                return 2
+            name, path = spec.split("=", 1)
+            ARMS[name] = Path(path).expanduser().resolve()
+            arms.append(name)
+        elif token in ARMS:
+            arms.append(token)
+        else:
+            print(f"无法识别的参数: {token}", file=sys.stderr)
+            print("用法: grade_fix.py [--arm name=path]... [--database <index.sqlite3>] "
+                  "[--out <json>]", file=sys.stderr)
+            return 2
+    if not arms:
+        arms = ["off", "on"]
+    for name in arms:
+        if name not in ARMS or not ARMS[name].is_dir():
+            print(f"臂目录不存在: {name} -> {ARMS.get(name)}", file=sys.stderr)
+            return 1
     results = [check(arm) for arm in arms]
     for item in results:
         print("=" * 78)
@@ -363,8 +413,10 @@ def main(argv: list[str]) -> int:
             print(f"  {item['arm'].upper():<4} Workspace 已同步 → **有效**")
         else:
             print(f"  {item['arm'].upper():<4} Workspace 未同步 → **该格作废，不能用来评判 Workspace**")
-    (BASE / "grade_fix.json").write_text(
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(
         json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"\n明细: {out_path}")
     return 0
 
 

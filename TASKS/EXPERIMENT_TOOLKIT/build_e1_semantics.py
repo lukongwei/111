@@ -83,7 +83,7 @@ def main(argv: list[str]) -> int:
             result = kernel.execute({
                 "actor": ACTOR, "actor_kind": ACTOR_KIND, "operation": operation,
                 "project_id": project_id, "parameters": parameters,
-                "reason": "E1: 建立与代码一致的起点语义层",
+                "reason": "E1-SETUP: 建立起点语义层（不计入 Agent 的同步完成度）",
             })
             if not result["ok"]:
                 raise SystemExit(f"{operation} 失败: {result['error']}")
