@@ -23,13 +23,33 @@
 
 ## 二、Workspace 侧的五层
 
-| 层 | 职责 | 本轮改动 |
+### 2.1 一次请求怎么穿过这五层
+
+```text
+读取（map）：HTTP → ConsoleService.agent_map → ContextEngine.assemble
+            → Gateway(search/read) → Index + Semantic → shape_map → 返回
+读取（read）：HTTP → Gateway.handle(op=read) → Index 取文件 → select_lines 切片
+             → 预算记账 + 审计 → 返回（单文件 / windows / targets）
+写入（command）：HTTP → Kernel.execute → 形状与所有权校验 → 写库 + Event + 审计
+             →（可选）Index 增量刷新
+```
+
+### 2.2 逐层职责、接口与实测
+
+| 层 | 关键接口 | 实测 / 现状 |
 |---|---|---|
-| 端点整形层 | 给指针不给正文；每响应带 `_budget` | ★ 五个端点合计 259,930 → 16,210 字符（-94%） |
-| Gateway | 预算 / 审计 / 敏感路径 / 项目隔离 | — |
-| Index | 文件 / 符号 / 关系 / 增量刷新 | — |
-| Semantic | P→G→M→I，append-only | — |
-| Kernel | 命令 / 所有权 / 事件 / impact | — |
+| **端点整形层**<br>`DASHBOARD/backend/agent_view.py` | `context` 8KB、`impact` 4KB、`uml` 4KB、`events` 3.5KB、`capabilities` 3.5KB、`map` 3KB | 六端点合计 259,930 → 16,210 字符（**-94%**）；每响应带 `_budget{chars, cap, truncated, within_cap}`；默认不含正文，`include_content: true` 可要回 |
+| **Gateway**<br>`CORE/gateway` + `CORE/protocol` | 6 个 op：`search / describe / read / relate / history / status`；`read` 支持 `windows`（1–8 段）与 `targets`（1–8 对象） | 预算五项：总 token / 文件数 / 读次数 / 单文件 token / 请求数；敏感路径屏蔽、项目隔离、每次读写审计与用量；**缺口：Agent 请求共用永久会话 `workspace-console`（100 万 token / 5000 读），预算实际不生效，也不知道"本任务给过什么"** |
+| **Index**<br>`CORE/index` | 注册 / 扫描 / 代码索引 / `refresh_paths` / 搜索四模式 / `list_symbols` | schema v7；主库现状 2,397 活跃文件、3,878 符号、11,859 关系；Python AST 给符号行号与 `imports/calls/tests/contains`；**限制：非 Python 只有文件级、FTS5 中文分词差** |
+| **Semantic**<br>`CORE/semantic` | P / G / M / I + 受控形状关系（`implements`、`realized_by`、`depends_on`、`shares_data_with`） | append-only，24 个触发器连 UPDATE 都 ABORT；漂移只报不裁决；归属在 `workspace_ownership`（`owner`/`previous_owner`），跨 owner 修改被拒；主库现状 2 问题 / 11 目标 / 45 模块 / 117 实现 |
+| **Kernel**<br>`CORE/kernel` | 16 个命令：goal 增删改、module 增删改、implementation 建绑、`create_relation`、`declare_module(s)`、`derive_module_relations`、`change/transfer_ownership`、`record_file_change(s)` | 命令成功才发 Event；`impact` 是**反向依赖闭包**（谁依赖我）；模块边界建议用约束图划分，输出 `modularity / cohesion / coupling / boundary_score`——LibFlow 实测 7 模块、modularity **0.134**、平均内聚 **0.391**、平均耦合 **0.559**（其中 4 个是单文件碎片） |
+
+### 2.3 这一层的三条边界（别当成能力）
+
+1. **不是 OS 沙箱**：Gateway 只做应用层校验；拥有文件权限的进程理论上仍能绕过，真正强制要独立进程 / OS 用户 / 沙箱。
+2. **预算是记账，不是强制**：Agent 端点共用一条永久会话，所以"每任务限额"目前不存在；要真正限流得引入任务级 session。
+3. **行号来自建索引时刻**：Python 有符号行号，其他语言没有；索引未刷新时行号会偏，所以行号只能当提示，正文以磁盘为准。
+
 
 ## 三、人的位置
 
