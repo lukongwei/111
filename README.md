@@ -85,6 +85,9 @@ python -m DASHBOARD.backend --port 8765
 - **项目**：项目列表、注册、扫描、代码索引、状态与计数，设置当前项目。
 - **代码浏览**：Text / Name / Path / Metadata 搜索、活动文件列表、符号搜索、对象关系与文件详情。
 - **语义**：Problem / Goal / Module / Tag / Annotation 五个子页；模块语义详情包含主要目标、目标、问题链、标签、注释、语义关系、语义历史与实现，可新增或编辑标签和注释；语义漂移统一显示「需要审查」。
+- **PGMI 协作**：人机共同查看同一份 Problem → Goal → Module → Implementation。每条语义带
+  归属（人类确认 / AI 提出 / 系统派生）、所有者、代码证据（路径 + 文件状态 + 内容 hash 前 12 位）、
+  标签与注释、模块依赖、未绑定实现与待审漂移。数据来自 `GET /api/console/projects/{pid}/pgmi`。
 - **上下文构建**：输入任务与最大条目数，展示每条目的路径、得分、选取原因、语义标签与含义，并可展开复制原始 ContextPackage JSON。
 - **系统**：概览、健康、审计日志、状态。
 
@@ -101,6 +104,7 @@ GET  /api/console/projects/{pid}/search?query=&mode=text|name|path|metadata
 GET  /api/console/projects/{pid}/semantic/search?query=
 GET  /api/console/projects/{pid}/semantic/objects?type=problem|goal|module|implementation
 GET  /api/console/projects/{pid}/module-proposals?paths=CORE,DASHBOARD
+GET  /api/console/projects/{pid}/pgmi
 GET  /api/console/projects/{pid}/uml?max_nodes=18
 POST /api/console/projects/{pid}/modules/{mid}/tasks
 POST /api/console/module-tasks/{task_id}/evidence

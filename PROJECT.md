@@ -54,6 +54,11 @@
   `impact` 只给候选摘要、`uml` 走字段白名单、`events` 默认更小、每个返回体带 `_budget`。
   实测五个端点合计 259,930 → 16,210 字符（-94%）；`include_content: true` 可恢复整包正文。
   依据见 [`LOGS/EXPERIMENT_RESULTS/E1_RESULT.md`](LOGS/EXPERIMENT_RESULTS/E1_RESULT.md)。
+- 定位与取数减步：`POST /api/agent/map` 一次给出"改哪些文件 + 符号行号"（实测 8 文件 / 2,171 字符）；
+  `op=read` 支持 `windows`（一次多段）与 `targets`（一次多对象，1–8 个）。动机见 E2 结果：
+  一段一段取会让步数 +32%，而步数直接等于上下文成本。
+- **PGMI 协作页**（`#/pgmi` + `GET /api/console/projects/{pid}/pgmi`）：人机共同查看 P→G→M→I，
+  每条带归属（Human/AI/System）、所有者、代码证据（路径/状态/hash）、标签注释、依赖、未绑定实现与待审漂移。
 
 ## 当前明确限制
 

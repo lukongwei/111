@@ -516,6 +516,9 @@ def make_handler(
                         project_id,
                         max_nodes=self._int_query(query, "max_nodes", 24, 6, 80),
                     )
+                if tail == ["pgmi"]:
+                    # 人机共同查看：语义对象 + 归属 + 证据 + 待审漂移
+                    return service.project_pgmi(project_id)
                 if tail == ["module-checkpoints"]:
                     return service.module_checkpoints(
                         project_id, self._int_query(query, "limit", 50, 1, 500)

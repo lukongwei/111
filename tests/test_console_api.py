@@ -142,6 +142,27 @@ class ConsoleApiTests(unittest.TestCase):
     # ------------------------------------------------------------------
     # Tests
     # ------------------------------------------------------------------
+    def test_pgmi_view_bundles_provenance_evidence_and_drift(self) -> None:
+        project_id = self.register_and_index()
+        chain = self.create_semantic_chain(project_id)
+        data = self.ok("GET", f"/api/console/projects/{project_id}/pgmi")
+        self.assertEqual(data["project_id"], project_id)
+        self.assertEqual(len(data["modules"]), 1)
+        module = data["modules"][0]
+        self.assertEqual(module["module_id"], chain["module_id"])
+        self.assertEqual(module["provenance"], "AI")
+        self.assertEqual(module["goal_ids"], [chain["goal_id"]])
+        self.assertIn("owner", module)
+        self.assertIn("tags", module)
+        self.assertIn("annotations", module)
+        self.assertEqual(len(module["implementations"]), 1)
+        evidence = module["implementations"][0]
+        self.assertEqual(evidence["path"], "app.py")
+        self.assertEqual(evidence["file_status"], "active")
+        self.assertTrue(evidence["content_hash"])
+        self.assertEqual(data["summary"]["unbound_implementations"], 0)
+        self.assertEqual(data["summary"]["by_provenance"].get("AI"), 2)
+
     def test_project_scan_code_search_and_object_detail(self) -> None:
         project_id = self.register_and_index()
 

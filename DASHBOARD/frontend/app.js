@@ -466,6 +466,9 @@ function navigate(page, options) {
     ensureSemanticTabLoaded();
     loadDrift().catch(handleError);
   }
+  if (page === 'pgmi') {
+    loadPgmi().catch(handleError);
+  }
   if (page === 'context') { populateContextProjects(); }
   if (page === 'system') {
     if (sub) selectSystemTab(sub);
@@ -1284,6 +1287,122 @@ async function loadDrift() {
   const data = await api(projectPath(state.activeProjectId, '/semantic/drift'));
   state.drift = (data && data.drift) || [];
   renderDrift();
+}
+
+// ----------------------------------------------------------------------
+// PGMI 协作（人机共同查看）
+// ----------------------------------------------------------------------
+function provenanceBadge(value) {
+  const map = {
+    Human: ['ok', '人类确认'],
+    AI: ['info', 'AI 提出'],
+    System: ['muted', '系统派生'],
+  };
+  const entry = map[value] || ['muted', value || '未知'];
+  return `<span class="badge ${entry[0]}">${esc(entry[1])}</span>`;
+}
+
+async function loadPgmi() {
+  if (!state.activeProjectId) {
+    $('#pgmiTree').innerHTML = emptyHtml('没有当前项目', '请先在「项目」页把某个项目设为当前项目。');
+    return;
+  }
+  const data = await withBusy('正在加载 PGMI', () => api(projectPath(state.activeProjectId, '/pgmi')));
+  renderPgmi(data);
+}
+
+function renderPgmi(data) {
+  const summary = data.summary || {};
+  const badge = $('#pgmiSummaryBadge');
+  const pending = summary.pending_drift || 0;
+  badge.textContent = pending ? `待审 ${pending}` : '已加载';
+  badge.className = pending ? 'badge warn' : 'badge ok';
+
+  const byProvenance = summary.by_provenance || {};
+  const parts = Object.entries(byProvenance).map(([key, count]) => `${esc(key)} ${count}`);
+  $('#pgmiSummary').innerHTML = [
+    `目标 ${summary.goals || 0}`,
+    `模块 ${summary.modules || 0}`,
+    `实现 ${summary.implementations || 0}`,
+    `无证据模块 ${summary.modules_without_evidence || 0}`,
+    `未绑定实现 ${summary.unbound_implementations || 0}`,
+    `待审漂移 ${pending}`,
+    parts.length ? `归属：${parts.join(' / ')}` : '',
+  ].filter(Boolean).map((line) => `<span class="mono tiny">${line}</span>`).join(' · ');
+
+  const tree = $('#pgmiTree');
+  const modules = data.modules || [];
+  if (!modules.length && !(data.goals || []).length) {
+    tree.innerHTML = emptyHtml('还没有语义对象', '先在「语义」页创建 Goal / Module，或让 Agent 通过 Workspace 写入。');
+    return;
+  }
+
+  const problemHtml = data.problem
+    ? `<div class="sem-item">
+         <div class="sem-head">
+           <span class="mono">${esc(data.problem.problem_id)}</span>
+           ${provenanceBadge(data.problem.provenance)}
+           <strong>${esc(data.problem.title || '')}</strong>
+           <span class="tiny muted">所有者：${esc(data.problem.owner || '未记录')}</span>
+         </div>
+         <div class="sem-body">${esc(data.problem.description || '')}</div>
+       </div>`
+    : '';
+
+  const goalHtml = (data.goals || []).map((goal) => `
+    <div class="sem-item">
+      <div class="sem-head">
+        <span class="mono">${esc(goal.goal_id)}</span>
+        ${provenanceBadge(goal.provenance)}
+        <strong>${esc(goal.title || '')}</strong>
+        <span class="tiny muted">所有者：${esc(goal.owner || '未记录')}</span>
+      </div>
+      <div class="sem-body">${esc(goal.description || '')}</div>
+    </div>`).join('');
+
+  const moduleHtml = modules.map((module) => {
+    const tags = (module.tags || []).map((tag) => `<span class="badge info">${esc(tag)}</span>`).join(' ');
+    const annotations = (module.annotations || []).map((text) => `<div class="sem-body">注释：${esc(text)}</div>`).join('');
+    const evidence = (module.implementations || []).map((item) => {
+      const drift = (item.drift || []).length
+        ? `<span class="badge warn">待审漂移 ${(item.drift || []).length}</span>` : '';
+      return `<div class="mono tiny">证据 ${esc(item.path || '(缺失)')} · ${esc(item.file_status || '')} · hash ${esc(item.content_hash || '—')} ${drift}</div>`;
+    }).join('');
+    const depends = (module.depends_on || []).map((edge) =>
+      `<div class="tiny muted">依赖 ${esc(edge.target)}：${esc(edge.rationale || '')}</div>`).join('');
+    return `
+      <div class="sem-item">
+        <div class="sem-head">
+          <span class="mono">${esc(module.module_id)}</span>
+          ${provenanceBadge(module.provenance)}
+          <strong>${esc(module.name || '')}</strong>
+          ${tags}
+          <span class="tiny muted">所有者：${esc(module.owner || '未记录')} · 创建者：${esc(module.created_by || '')} · ${esc(formatTime(module.updated_at))}</span>
+        </div>
+        <div class="sem-body">${esc(module.function || '')}</div>
+        ${annotations}
+        ${evidence || '<div class="tiny warn">该模块没有绑定任何实现（无法核对到代码）</div>'}
+        ${depends}
+        <div class="tiny muted">目标：${(module.goal_ids || []).map(esc).join('、') || '未挂目标'}</div>
+      </div>`;
+  }).join('');
+
+  const unbound = (data.unbound_implementations || []).length
+    ? `<div class="sem-item">
+         <div class="sem-head"><strong>未绑定到任何模块的实现</strong><span class="badge warn">${data.unbound_implementations.length}</span></div>
+         ${data.unbound_implementations.map((item) => `<div class="mono tiny">${esc(item.path || item.implementation_id)}（${esc(item.provenance || '')}）</div>`).join('')}
+       </div>`
+    : '';
+
+  tree.innerHTML = `
+    <div class="sem-list">
+      ${problemHtml || '<div class="tiny muted">未记录 Problem（问题层为空）</div>'}
+      <div class="tiny muted" style="margin:8px 0 4px;">目标</div>
+      ${goalHtml || '<div class="tiny muted">还没有 Goal</div>'}
+      <div class="tiny muted" style="margin:8px 0 4px;">模块与证据</div>
+      ${moduleHtml || '<div class="tiny muted">还没有 Module</div>'}
+      ${unbound}
+    </div>`;
 }
 
 function renderDrift() {
@@ -2382,6 +2501,7 @@ function bindDelegatedActions() {
     if (action === 'reload-semantic') { loadSemanticObjects(trigger.dataset.semanticType).catch(handleError); return; }
     if (action === 'reload-drift') { loadDrift().catch(handleError); return; }
     if (action === 'load-module-proposals') { loadModuleProposals().catch(handleError); return; }
+    if (action === 'load-pgmi') { loadPgmi().catch(handleError); return; }
     if (action === 'load-project-uml') { loadProjectUml().catch(handleError); return; }
     if (action === 'uml-zoom-in') { zoomUml(trigger.dataset.id, 1.2); return; }
     if (action === 'uml-zoom-out') { zoomUml(trigger.dataset.id, 1 / 1.2); return; }

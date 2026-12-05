@@ -633,6 +633,146 @@ class ConsoleService:
     # ------------------------------------------------------------------
     # System
     # ------------------------------------------------------------------
+    def project_pgmi(self, project_id: str) -> dict[str, object]:
+        """人机共同查看的 P→G→M→I 视图：每条语义都带归属、证据与漂移状态。
+
+        为什么要这个视图：语义现在是"AI 写、人审"的协作产物，但归属（Human/AI/System）、
+        证据（绑定到哪个文件、什么 hash）、待审漂移散在不同接口里，无法并排核对。
+        """
+
+        self._assert_project(project_id)
+        semantic = self.semantic
+        connection = self.index.database.connection
+        problems = semantic.list_objects("problem", limit=20, project_id=project_id)
+        goals = semantic.list_objects("goal", limit=200, project_id=project_id)
+        modules = semantic.list_objects("module", limit=500, project_id=project_id)
+        implementations = semantic.list_objects("implementation", limit=500, project_id=project_id)
+
+        files = {
+            str(row["file_id"]): {
+                "path": row["current_path"], "content_hash": row["content_hash"],
+                "status": row["status"],
+            }
+            for row in connection.execute(
+                "SELECT file_id, current_path, content_hash, status FROM files WHERE project_id = ?",
+                (project_id,),
+            )
+        }
+        owners: dict[str, str] = {}
+        try:
+            for row in connection.execute(
+                "SELECT object_id, owner FROM workspace_ownership"
+            ):
+                owners[str(row["object_id"])] = str(row["owner"])
+        except Exception:  # noqa: BLE001 - 老库可能没有所有权表
+            owners = {}
+
+        impl_by_id = {str(item["implementation_id"]): item for item in implementations}
+        drift_by_impl: dict[str, list[dict]] = {}
+        for record in semantic.drift_records(project_id):
+            drift_by_impl.setdefault(str(record.get("implementation_id")), []).append(record)
+
+        def evidence(implementation: dict) -> dict[str, object]:
+            reference = str(implementation.get("reference_id") or "")
+            row = files.get(reference)
+            return {
+                "implementation_id": str(implementation.get("implementation_id")),
+                "reference_type": implementation.get("reference_type"),
+                "path": row["path"] if row else None,
+                "content_hash": (row["content_hash"][:12] if row and row["content_hash"] else None),
+                "file_status": row["status"] if row else "missing",
+                "observed_meaning": implementation.get("observed_meaning"),
+                "provenance": implementation.get("provenance"),
+            }
+
+        module_rows: list[dict[str, object]] = []
+        bound: set[str] = set()
+        for module in modules:
+            module_id = str(module["module_id"])
+            relations = semantic.relations_for("module", module_id)
+            goal_ids = [rel.target_id for rel in relations if rel.relation_type == "implements"]
+            realized = [rel.target_id for rel in relations if rel.relation_type == "realized_by"]
+            depends = [
+                {"target": rel.target_id, "rationale": rel.rationale}
+                for rel in relations if rel.relation_type == "depends_on"
+            ]
+            impls = []
+            for implementation_id in realized:
+                bound.add(implementation_id)
+                implementation = impl_by_id.get(implementation_id)
+                if implementation is None:
+                    continue
+                impls.append({
+                    **evidence(implementation),
+                    "drift": drift_by_impl.get(implementation_id, []),
+                })
+            module_rows.append({
+                "module_id": module_id,
+                "name": module.get("name"),
+                "function": module.get("function"),
+                "goal_ids": goal_ids,
+                "provenance": module.get("provenance"),
+                "owner": owners.get(module_id),
+                "created_by": module.get("created_by"),
+                "updated_at": module.get("updated_at"),
+                "state": module.get("state"),
+                "tags": [str(tag.get("tag")) for tag in semantic.tags_for("module", module_id)],
+                "annotations": [
+                    str(item.get("meaning")) for item in semantic.annotations_for("module", module_id)
+                ],
+                "implementations": impls,
+                "depends_on": depends,
+            })
+
+        unbound = [
+            evidence(implementation) for implementation_id, implementation in impl_by_id.items()
+            if implementation_id not in bound
+        ]
+        goal_by_id = {
+            str(goal["goal_id"]): {
+                "goal_id": str(goal["goal_id"]),
+                "title": goal.get("title"),
+                "description": goal.get("description"),
+                "provenance": goal.get("provenance"),
+                "owner": owners.get(str(goal["goal_id"])),
+            }
+            for goal in goals
+        }
+        by_provenance: dict[str, int] = {}
+        for row in [*module_rows, *goal_by_id.values()]:
+            key = str(row.get("provenance") or "未知")
+            by_provenance[key] = by_provenance.get(key, 0) + 1
+        pending_drift = [
+            record for record in drift_by_impl.values()
+            for item in record if item.get("state") == "review_required"
+        ]
+        problem = None
+        if problems:
+            first = problems[0]
+            problem = {
+                "problem_id": str(first.get("problem_id")),
+                "title": first.get("title"),
+                "description": first.get("description"),
+                "provenance": first.get("provenance"),
+                "owner": owners.get(str(first.get("problem_id"))),
+            }
+        return {
+            "project_id": project_id,
+            "problem": problem,
+            "goals": list(goal_by_id.values()),
+            "modules": module_rows,
+            "unbound_implementations": unbound,
+            "summary": {
+                "goals": len(goal_by_id),
+                "modules": len(module_rows),
+                "modules_without_evidence": sum(1 for row in module_rows if not row["implementations"]),
+                "implementations": len(impl_by_id),
+                "unbound_implementations": len(unbound),
+                "pending_drift": len(pending_drift),
+                "by_provenance": by_provenance,
+            },
+        }
+
     def system_logs(
         self, limit: int = 100, level: str | None = None, component: str | None = None,
     ) -> dict[str, object]:

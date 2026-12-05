@@ -34,6 +34,7 @@
         <button type="button" class="nav-item active" data-page="projects"><span class="ico" aria-hidden="true"></span>项目</button>
         <button type="button" class="nav-item" data-page="code"><span class="ico" aria-hidden="true"></span>代码浏览</button>
         <button type="button" class="nav-item" data-page="semantic"><span class="ico" aria-hidden="true"></span>语义</button>
+      <button type="button" class="nav-item" data-page="pgmi"><span class="ico" aria-hidden="true"></span>PGMI 协作</button>
         <button type="button" class="nav-item" data-page="uml"><span class="ico" aria-hidden="true"></span>UML 图谱</button>
         <button type="button" class="nav-item" data-page="context"><span class="ico" aria-hidden="true"></span>上下文构建</button>
         <button type="button" class="nav-item" data-page="system"><span class="ico" aria-hidden="true"></span>系统</button>
@@ -558,8 +559,27 @@
       </section>
 
       <!-- 上下文构建 -->
-      <section id="page-uml" class="page" aria-labelledby="umlTitle">
-        <div class="page-head">
+      <section id="page-pgmi" class="page" aria-labelledby="pgmiTitle">
+      <div class="page-head">
+        <div class="titles">
+          <h2 id="pgmiTitle">PGMI 协作</h2>
+          <div class="desc">人机共同查看同一份 Problem → Goal → Module → Implementation：归属（人类确认 / AI 提出 / 系统派生）、代码证据与待审漂移并排核对。</div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn primary" data-action="load-pgmi">加载 / 刷新</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>概览 <span class="badge info" id="pgmiSummaryBadge">未加载</span></h3>
+        <div id="pgmiSummary" class="tiny muted">选择项目后点「加载 / 刷新」。</div>
+      </div>
+      <div class="card">
+        <h3>语义骨架与证据</h3>
+        <div id="pgmiTree"><div class="empty"><strong>尚未加载</strong>加载后按问题 → 目标 → 模块 → 实现展开，每条都带归属与代码证据。</div></div>
+      </div>
+    </section>
+
+    <section id="page-uml" class="page" aria-labelledby="umlTitle">        <div class="page-head">
           <div class="titles">
             <h2 id="umlTitle">项目 UML 图谱</h2>
             <div class="desc">把当前项目翻译成中文结构图：语义追溯、模块组件、文件依赖。重点标注目的与真实路径，适合从集合和图的角度理解项目。</div>
