@@ -196,6 +196,29 @@ Invoke-RestMethod -Method Post `
 - 所有读取仍经过 Gateway，预算、项目归属、敏感路径检查不绕过。
 - 不调用 LLM，不自动修改项目源码。
 
+### Agent 端点的返回整形（2026-12-06）
+
+实测（[`E1_RESULT.md`](LOGS/EXPERIMENT_RESULTS/E1_RESULT.md)）：`impact` 一次返回 5 万字符、
+`context` 每条带正文、`uml` 每次 4–5 万字符。这些内容进入上下文后会一直留在那里，
+后面每一步都要重发一次。
+
+现在 `/api/agent/*` 在边界处统一整形（`DASHBOARD/backend/agent_view.py`）：
+
+| 端点 | 默认行为 | 上限 |
+|---|---|---|
+| `context` | 去掉 `content`，`outline` 只留「符号名@行号」；`max_items` 夹在 1–12 | 8 KB |
+| `impact` | 只留候选摘要（对象/分数/理由/证据），列表截断 | 4 KB |
+| `uml` | 字段白名单 + 最多 3 张图 × 6 节点 | 4 KB |
+| `events` | 默认 `limit=20`，长字段截断 | 3.5 KB |
+| `capabilities` | 只压长描述；操作清单是契约，不截断 | 3.5 KB |
+
+实测五个端点合计 **259,930 → 16,210 字符（-94%）**。每个返回体带 `_budget`
+（`chars` / `cap` / `truncated` / `within_cap`），便于调用方判断拿的是指针还是全文。
+需要正文时用 `POST /api/agent/request` 的 `op=read` 按行取；
+确实要整包正文时，`POST /api/agent/context` 传 `include_content: true`。
+
+控制台 UI 不受影响：它读 `/api/console/*`，仍是完整数据。
+
 ## Workspace Kernel Phase 1
 
 本版本新增了最小 Kernel：

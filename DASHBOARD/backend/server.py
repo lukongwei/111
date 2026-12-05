@@ -15,6 +15,13 @@ from CORE.common.logging import configure_logging, log_event
 from CORE.index import IndexDatabase, IndexService
 from CORE.kernel import WorkspaceKernel
 from .console import ConsoleService
+from .agent_view import (
+    shape_capabilities,
+    shape_context,
+    shape_events,
+    shape_impact,
+    shape_uml,
+)
 from CORE.agent_bridge import AgentBridgeService
 from .experiments import ExperimentConsoleService, experiment_cache_path
 from .service import DashboardService
@@ -161,14 +168,19 @@ def make_handler(
                     rest = parts[2:]
                     if method == "GET" and rest == ["capabilities"]:
                         service = self._console_service(database)
-                        data = service.agent_capabilities()
+                        data = shape_capabilities(service.agent_capabilities())
                     elif method == "POST" and rest == ["context"]:
                         service = self._console_service(database)
-                        data = service.agent_context(
-                            self._body_text(body, "project_id"),
-                            self._body_text(body, "task"),
-                            self._body_text(body, "agent", "external-agent") or "external-agent",
-                            self._body_int(body, "max_items", 8),
+                        # max_items 上限收紧：默认 8，最多 12（E1 里有人传 40，一次 10 万字符）。
+                        requested = self._body_int(body, "max_items", 8)
+                        data = shape_context(
+                            service.agent_context(
+                                self._body_text(body, "project_id"),
+                                self._body_text(body, "task"),
+                                self._body_text(body, "agent", "external-agent") or "external-agent",
+                                min(max(requested, 1), 12),
+                            ),
+                            include_content=body.get("include_content") in (True, "true", "1", 1),
                         )
                     elif method == "POST" and rest == ["request"]:
                         service = self._console_service(database)
@@ -214,30 +226,30 @@ def make_handler(
                         self._send_agent_command(result)
                         return
                     elif method == "GET" and rest == ["events"]:
-                        data = {
+                        data = shape_events({
                             "events": WorkspaceKernel(database).events(
                                 self._query(query, "project_id") or None,
-                                self._query(query, "limit", "50"),
+                                self._query(query, "limit", "20"),
                             )
-                        }
+                        })
                     elif method == "GET" and rest == ["impact"]:
-                        data = {
+                        data = shape_impact({
                             "candidates": WorkspaceKernel(database).impact(
                                 self._query(query, "project_id"),
                                 self._query(query, "object_type"),
                                 self._query(query, "object_id"),
                             )
-                        }
+                        })
                     elif method == "GET" and rest == ["module-proposals"]:
                         data = WorkspaceKernel(database).propose_modules(
                             self._query(query, "project_id"),
                             **self._module_planner_kwargs(query),
                         )
                     elif method == "GET" and rest == ["uml"]:
-                        data = WorkspaceKernel(database).project_uml(
+                        data = shape_uml(WorkspaceKernel(database).project_uml(
                             self._query(query, "project_id"),
-                            max_nodes=self._int_query(query, "max_nodes", 24, 6, 80),
-                        )
+                            max_nodes=self._int_query(query, "max_nodes", 8, 6, 12),
+                        ))
                     elif method == "GET" and rest == ["behavior"]:
                         bridge = AgentBridgeService(
                             database, workspace_root=workspace_root, config=config

@@ -50,6 +50,11 @@
   `from X import y` / `import X` 的绑定解析（不变量：跨文件但未导入的 `calls` 边 = 0）。
   已知限制：`Kind.A` 这类**属性/常量访问不是调用**，不产生 `calls` 边。
 
+- Agent 端点返回整形（`DASHBOARD/backend/agent_view.py`）：`context` 默认不给正文、
+  `impact` 只给候选摘要、`uml` 走字段白名单、`events` 默认更小、每个返回体带 `_budget`。
+  实测五个端点合计 259,930 → 16,210 字符（-94%）；`include_content: true` 可恢复整包正文。
+  依据见 [`LOGS/EXPERIMENT_RESULTS/E1_RESULT.md`](LOGS/EXPERIMENT_RESULTS/E1_RESULT.md)。
+
 ## 当前明确限制
 
 - Index 默认只索引文本/代码/配置；二进制、媒体、Office 包和构建产物（如 `.exe`、`.mp4`、`.png`、`.pdf`、`.zip`、`.dll`）会被跳过。
