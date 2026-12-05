@@ -7,6 +7,7 @@ import json
 import sqlite3
 import threading
 
+from CORE.common.logging import log_event
 from CORE.index.service import IndexService
 from CORE.protocol.models import ContextBudget, GatewayRequest, GatewayResponse
 
@@ -47,12 +48,21 @@ class ContextGateway:
             self._check_budget(parsed)
             data = self._dispatch(parsed)
             self._audit(parsed, "gateway", "accepted", json.dumps({"op": parsed.op}, ensure_ascii=False))
-            return GatewayResponse(True, parsed.op, data=data, usage=self._usage(parsed))
+            usage = self._usage(parsed)
+            log_event(
+                "gateway", "request_accepted", op=parsed.op, project_id=parsed.project_id,
+                agent=parsed.agent, usage=usage,
+            )
+            return GatewayResponse(True, parsed.op, data=data, usage=usage)
         except (GatewayError, KeyError, ValueError, OSError, sqlite3.Error) as error:
             op = request.op if isinstance(request, GatewayRequest) else str(request.get("op", "unknown"))
             agent = request.agent if isinstance(request, GatewayRequest) else str(request.get("agent", "unknown"))
             project_id = request.project_id if isinstance(request, GatewayRequest) else str(request.get("project_id", ""))
             self._audit_fields(agent, project_id, "gateway", "rejected", str(error))
+            log_event(
+                "gateway", "request_rejected", op=op, project_id=project_id,
+                agent=agent, error=str(error)[:500],
+            )
             return GatewayResponse(False, op, error=str(error))
 
     def _register_budget(self) -> None:
@@ -140,16 +150,40 @@ class ContextGateway:
             file = self.index.get_file(symbol["file_id"])
             self._reserve_read(request)
             content = self._read_path(request.project_id, file.current_path, file.file_id)
-            lines = content.splitlines()
-            selected = "\n".join(lines[max(0, symbol["start_line"] - 1):symbol["end_line"]])
-            return self._bounded_read(request, file.file_id, symbol["symbol_id"], file.current_path, selected, "symbol")
+            start, end = request.line_window or (symbol["start_line"], symbol["end_line"])
+            selected = self._slice_lines(content, start, end)
+            return self._bounded_read(
+                request, file.file_id, symbol["symbol_id"], file.current_path,
+                selected, "symbol", start, end,
+            )
         file = self.index.get_file(request.id or "")
         if file.project_id != request.project_id:
             raise GatewayError("文件不属于当前项目")
         self._assert_file_id_allowed(file.file_id)
         self._reserve_read(request)
         content = self._read_path(request.project_id, file.current_path, file.file_id)
-        return self._bounded_read(request, file.file_id, file.file_id, file.current_path, content, "file")
+        window = request.line_window
+        if window is None:
+            return self._bounded_read(
+                request, file.file_id, file.file_id, file.current_path, content, "file",
+            )
+        start, end = window
+        selected = self._slice_lines(content, start, end)
+        return self._bounded_read(
+            request, file.file_id, file.file_id, file.current_path,
+            selected, "lines", start, end,
+        )
+
+    @staticmethod
+    def _slice_lines(content: str, start_line: int, end_line: int) -> str:
+        """按 1-based 行范围取正文；越界给出明确错误而不是静默截断。"""
+
+        from CORE.context.shaping import select_lines
+
+        try:
+            return select_lines(content, int(start_line), int(end_line))
+        except ValueError as error:
+            raise GatewayError(str(error)) from error
 
     def _read_path(self, project_id: str, relative_path: str, file_id: str) -> str:
         if self._is_sensitive_path(relative_path):
@@ -159,7 +193,10 @@ class ContextGateway:
         except (ValueError, OSError) as error:
             raise GatewayError(str(error)) from error
 
-    def _bounded_read(self, request, file_id, object_id, path, content, kind):
+    def _bounded_read(
+        self, request, file_id, object_id, path, content, kind,
+        start_line: int | None = None, end_line: int | None = None,
+    ):
         tokens = max(1, (len(content) + 3) // 4)
         if tokens > self.budget.max_single_file_tokens:
             raise GatewayError("超过 max_single_file_tokens")
@@ -187,7 +224,15 @@ class ContextGateway:
                 (self.session_id, request.project_id, file_id),
             )
             self.connection.commit()
-        return {"kind": kind, "id": object_id, "path": path, "content": content, "tokens": tokens}
+        result: dict[str, object] = {
+            "kind": kind, "id": object_id, "path": path, "content": content,
+            "tokens": tokens, "total_lines": len(content.splitlines()),
+        }
+        if start_line is not None:
+            result["start_line"] = start_line
+        if end_line is not None:
+            result["end_line"] = end_line
+        return result
 
     def _reserve_read(self, request: GatewayRequest) -> None:
         """Reserve a read slot before touching the project file."""
@@ -274,6 +319,7 @@ class ContextGateway:
 
     def _usage(self, request: GatewayRequest) -> dict[str, int]:
         row = self._usage_row(request.project_id)
+        self.connection.commit()
         return {
             "requests": row["request_count"],
             "reads": row["read_count"],

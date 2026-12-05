@@ -10,8 +10,14 @@
 | `adapter` | 模型无关的 Context 输入适配 | 各 LLM 厂商流式协议 |
 | `audit` | Operation、Decision、Change、Token Audit 写入 | Dashboard 聚合和异常检测 |
 | `maintenance` | 确定性健康检查 | 文档冲突和 Token 异常解释 |
+| `semantic` | Problem、Goal、Module、Implementation、关系、注解和语义历史 | Review、冲突裁决和完整 Drift 检测 |
+| `agent_bridge` | Agent 会话、工具 action、策略模式与行为日志 | MCP / CLI 多传输适配 |
+| `kernel` | Command / Event / Ownership / Impact / 模块边界建议 | 更完整的模块演化与架构决策记录 |
+| `experiments` | A/B 实验、Runner、Trace、Debug Cache、Analyzer | 更多真实 LLM Provider 与统计方法 |
 
-依赖方向保持单向：`protocol` 定义数据，`gateway` 控制访问，`index` 定位信息，`context` 组装允许的信息。LLM 不直接依赖 `index` 或文件系统。
+依赖方向保持单向：`protocol` 定义数据，`gateway` 控制访问，`index` 定位信息，`context` 组装允许的信息，`semantic` 记录工程意义和可追溯性。LLM 不直接依赖 `index` 或文件系统。
+
+Semantic Layer 的 v0.1 约束见 [`../SEMANTIC_LAYER.md`](../SEMANTIC_LAYER.md)。
 
 Filesystem Index API 和数据库说明见 [`index/README.md`](index/README.md)。
 

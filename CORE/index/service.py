@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 import sqlite3
+from typing import Iterable, Sequence
 import uuid
 
 from .database import IndexDatabase
@@ -152,6 +153,317 @@ class IndexService:
         return ScanResult(
             run_id=run_id, project_id=project_id, status="completed", **counts
         )
+
+    # ------------------------------------------------------------------
+    # 增量刷新（按路径）
+    # ------------------------------------------------------------------
+    def refresh_paths(
+        self, project_id: str, relative_paths: Sequence[str], record_run: bool = True
+    ) -> dict[str, object]:
+        """只重扫调用方点名的路径，不做全项目遍历。
+
+        与 ``scan_project`` 的差别：
+
+        - 代价与**路径数**成正比，而不是与项目规模成正比（登记一个文件不再全量重扫）；
+        - **不推断移动**：路径消失按 tombstone 处理；需要移动识别时仍然调用 ``scan_project``；
+        - 目录表按需补齐，不重建整张表。
+
+        这条路径专门服务于「改文件之后登记 Workspace 状态」的场景。
+        """
+
+        project = self.get_project(project_id)
+        normalized = self._normalize_relative_paths(relative_paths)
+        connection = self.database.connection
+        counts = {
+            "scanned_count": 0, "added_count": 0, "changed_count": 0,
+            "deleted_count": 0, "unchanged_count": 0, "hash_recomputed_count": 0,
+        }
+        directories: set[str] = set()
+        run_id = str(uuid.uuid4())
+        if record_run:
+            connection.execute(
+                "INSERT INTO index_runs(run_id, project_id, started_at, status) "
+                "VALUES (?, ?, ?, 'running')",
+                (run_id, project_id, _now()),
+            )
+            connection.commit()
+        try:
+            with self.database.transaction():
+                now = _now()
+                for path in normalized:
+                    self._refresh_one_path(project, path, now, counts, directories)
+                self._ensure_directories(project_id, directories)
+                if record_run:
+                    connection.execute(
+                        "UPDATE index_runs SET completed_at = ?, status = 'completed', "
+                        "scanned_count = ?, added_count = ?, changed_count = ?, deleted_count = ?, "
+                        "hash_recomputed_count = ? WHERE run_id = ?",
+                        (
+                            _now(), counts["scanned_count"], counts["added_count"],
+                            counts["changed_count"], counts["deleted_count"],
+                            counts["hash_recomputed_count"], run_id,
+                        ),
+                    )
+        except Exception:
+            if record_run:
+                connection.execute(
+                    "UPDATE index_runs SET completed_at = ?, status = 'failed', error_message = ? "
+                    "WHERE run_id = ?",
+                    (_now(), "incremental refresh failed", run_id),
+                )
+                connection.commit()
+            raise
+        return {
+            "run_id": run_id, "project_id": project_id, "mode": "incremental",
+            "paths": normalized, **counts,
+        }
+
+    def index_code_paths(
+        self, project_id: str, relative_paths: Sequence[str]
+    ) -> dict[str, int]:
+        """只为给定路径（及其反向依赖文件）重建 Python 符号与关系。
+
+        反向依赖者必须一起重建：某个符号的行号变了会换 Symbol ID，
+        而别的文件里指向它的 ``calls`` 关系需要跟着重建，否则会留下悬空关系。
+        """
+
+        project = self.get_project(project_id)
+        normalized = self._normalize_relative_paths(relative_paths)
+        connection = self.database.connection
+        with self.database.transaction():
+            affected = self._affected_files(project_id, normalized)
+            if not affected:
+                return {"files": 0, "symbols": 0, "relations": 0, "failed_files": 0}
+            affected_ids = [str(row["file_id"]) for row in affected]
+            placeholders = ",".join("?" for _ in affected_ids)
+            old_symbol_ids = [
+                str(row["symbol_id"]) for row in connection.execute(
+                    f"SELECT symbol_id FROM symbols WHERE file_id IN ({placeholders})",
+                    affected_ids,
+                )
+            ]
+            RelationIndexer(connection).drop_for(project_id, affected_ids, old_symbol_ids)
+            symbols = PythonSymbolIndexer(connection).index_files(
+                project_id, project.root_path, affected
+            )
+            relations = RelationIndexer(connection).index_files(
+                project_id, project.root_path, affected
+            )
+        return {"files": len(affected_ids), **symbols, **relations}
+
+    def _affected_files(
+        self, project_id: str, normalized_paths: Sequence[str]
+    ) -> list[sqlite3.Row]:
+        """变更文件集合 = 点名路径在索引里的文件 + 引用它们旧符号的文件。"""
+
+        connection = self.database.connection
+        files = connection.execute(
+            "SELECT file_id, current_path, file_name FROM files "
+            "WHERE project_id = ? AND status = 'active'",
+            (project_id,),
+        ).fetchall()
+        by_path = {str(row["current_path"]): row for row in files}
+        changed_ids: set[str] = set()
+        for path in normalized_paths:
+            row = by_path.get(path)
+            if row is not None:
+                changed_ids.add(str(row["file_id"]))
+        if not changed_ids:
+            return []
+        owner = {
+            str(row["symbol_id"]): str(row["file_id"]) for row in connection.execute(
+                "SELECT symbol_id, file_id FROM symbols WHERE project_id = ?", (project_id,)
+            )
+        }
+        targets = {symbol_id for symbol_id, file_id in owner.items() if file_id in changed_ids}
+        if targets:
+            for row in connection.execute(
+                "SELECT source_type, source_id, target_type, target_id "
+                "FROM relations WHERE project_id = ?",
+                (project_id,),
+            ):
+                if row["target_type"] != "symbol" or str(row["target_id"]) not in targets:
+                    continue
+                source_id = str(row["source_id"])
+                if row["source_type"] == "symbol":
+                    dependent = owner.get(source_id)
+                    if dependent:
+                        changed_ids.add(dependent)
+                elif row["source_type"] == "file":
+                    changed_ids.add(source_id)
+        return [row for row in files if str(row["file_id"]) in changed_ids]
+
+    def _refresh_one_path(
+        self, project: ProjectRecord, path: str, now: str,
+        counts: dict[str, int], directories: set[str],
+    ) -> None:
+        connection = self.database.connection
+        project_id = project.project_id
+        current = project.root_path
+        for part in Path(path).parts:
+            current = current / part
+            if current.is_symlink():
+                raise ValueError(f"拒绝通过符号链接刷新文件: {path}")
+        target = project.root_path / Path(path)
+        row = connection.execute(
+            "SELECT * FROM files WHERE project_id = ? AND current_path = ? AND status = 'active'",
+            (project_id, path),
+        ).fetchone()
+        if not target.is_file():
+            if row is not None:
+                connection.execute(
+                    "UPDATE files SET status = 'deleted', deleted_at = ?, last_seen_at = ? "
+                    "WHERE file_id = ?",
+                    (now, now, row["file_id"]),
+                )
+                connection.execute(
+                    "UPDATE file_paths SET is_current = 0, last_seen_at = ? "
+                    "WHERE file_id = ? AND is_current = 1",
+                    (now, row["file_id"]),
+                )
+                connection.execute(
+                    "DELETE FROM file_text_fts WHERE file_id = ?", (row["file_id"],)
+                )
+                counts["deleted_count"] += 1
+            return
+        if should_ignore_file(target):
+            return
+
+        counts["scanned_count"] += 1
+        stat = target.stat()
+        if (
+            row is not None
+            and row["size"] == stat.st_size
+            and row["modified_time_ns"] == stat.st_mtime_ns
+            and row["change_time_ns"] == stat.st_ctime_ns
+        ):
+            connection.execute(
+                "UPDATE files SET last_seen_at = ? WHERE file_id = ?", (now, row["file_id"])
+            )
+            counts["unchanged_count"] += 1
+            return
+
+        digest = calculate_sha256(target)
+        counts["hash_recomputed_count"] += 1
+        metadata = (
+            target.name,
+            Path(path).parent.as_posix() if Path(path).parent.as_posix() != "." else ".",
+            target.suffix.lower() or None,
+            detect_language(target),
+            stat.st_size,
+            digest,
+            stat.st_mtime_ns,
+            stat.st_ctime_ns,
+        )
+        if row is not None:
+            if row["content_hash"] != digest:
+                counts["changed_count"] += 1
+            else:
+                counts["unchanged_count"] += 1
+            file_id = str(row["file_id"])
+            connection.execute(
+                "UPDATE files SET file_name = ?, parent_path = ?, file_type = ?, language = ?, "
+                "size = ?, content_hash = ?, modified_time_ns = ?, change_time_ns = ?, "
+                "last_seen_at = ?, deleted_at = NULL WHERE file_id = ?",
+                (*metadata, now, file_id),
+            )
+        else:
+            deleted = connection.execute(
+                "SELECT file_id FROM files WHERE project_id = ? AND current_path = ? "
+                "AND status = 'deleted'",
+                (project_id, path),
+            ).fetchone()
+            if deleted is not None:
+                file_id = str(deleted["file_id"])
+                connection.execute(
+                    "UPDATE files SET file_name = ?, parent_path = ?, file_type = ?, language = ?, "
+                    "size = ?, content_hash = ?, modified_time_ns = ?, change_time_ns = ?, "
+                    "status = 'active', last_seen_at = ?, deleted_at = NULL WHERE file_id = ?",
+                    (*metadata, now, file_id),
+                )
+                counts["changed_count"] += 1
+            else:
+                file_id = _allocate_id(connection, "file", "F")
+                connection.execute(
+                    "INSERT INTO files(file_id, project_id, current_path, file_name, parent_path, "
+                    "file_type, language, size, content_hash, modified_time_ns, change_time_ns, "
+                    "status, first_seen_at, last_seen_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)",
+                    (file_id, project_id, path, *metadata, now, now),
+                )
+                counts["added_count"] += 1
+        self._upsert_path(file_id, path, now)
+        self._replace_file_text(project_id, file_id, path, target)
+        directories.update(self._ancestor_directories(path))
+
+    def _replace_file_text(
+        self, project_id: str, file_id: str, relative_path: str, path: Path
+    ) -> None:
+        connection = self.database.connection
+        connection.execute("DELETE FROM file_text_fts WHERE file_id = ?", (file_id,))
+        try:
+            content = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return
+        connection.execute(
+            "INSERT INTO file_text_fts(project_id, file_id, relative_path, content) "
+            "VALUES (?, ?, ?, ?)",
+            (project_id, file_id, relative_path, content),
+        )
+
+    def _ensure_directories(self, project_id: str, paths: Iterable[str]) -> None:
+        """按需补齐目录行，不重建整张表。"""
+
+        connection = self.database.connection
+        existing = {
+            str(row["relative_path"]) for row in connection.execute(
+                "SELECT relative_path FROM directories WHERE project_id = ?", (project_id,)
+            )
+        }
+        for path in sorted(set(paths), key=lambda item: (item.count("/"), item)):
+            if not path or path in existing:
+                continue
+            parent = Path(path).parent.as_posix()
+            if parent in {".", ""}:
+                parent = ""
+            connection.execute(
+                "INSERT INTO directories(directory_id, project_id, relative_path, parent_path, "
+                "name, depth) VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    _allocate_id(connection, "directory", "D"), project_id, path, parent,
+                    Path(path).name, path.count("/") + 1,
+                ),
+            )
+            existing.add(path)
+
+    @staticmethod
+    def _ancestor_directories(path: str) -> list[str]:
+        parts = Path(path).parts[:-1]
+        return ["/".join(parts[:index]) for index in range(1, len(parts) + 1)]
+
+    @staticmethod
+    def _normalize_relative_paths(relative_paths: Sequence[str]) -> list[str]:
+        if isinstance(relative_paths, (str, bytes)) or relative_paths is None:
+            raise ValueError("relative_paths 必须是字符串数组")
+        normalized: list[str] = []
+        for raw in relative_paths:
+            if not isinstance(raw, str) or not raw.strip():
+                raise ValueError("相对路径不能为空")
+            candidate = Path(raw.replace("\\", "/"))
+            # Windows 上 ``/etc/passwd`` 这种「有根无盘符」的路径 is_absolute() 为 False，
+            # 因此必须连 anchor 一起检查，否则会被当成项目内相对路径。
+            if candidate.is_absolute() or candidate.anchor or ".." in candidate.parts:
+                raise ValueError(f"非法项目相对路径: {raw}")
+            value = candidate.as_posix()
+            while value.startswith("./"):
+                value = value[2:]
+            if not value or value == ".":
+                raise ValueError(f"非法项目相对路径: {raw}")
+            if value not in normalized:
+                normalized.append(value)
+        if not normalized:
+            raise ValueError("relative_paths 不能为空")
+        return normalized
 
     def list_files(self, project_id: str, include_deleted: bool = False) -> list[FileRecord]:
         """列出项目文件；默认只返回 active 文件。"""
@@ -310,7 +622,10 @@ class IndexService:
             raise ValueError(f"文件无法安全读取: {error}") from error
         if len(content) != file.size or sha256(content).hexdigest() != file.content_hash:
             raise ValueError("文件内容已变化，需要重新索引后才能读取")
-        return content.decode("utf-8", errors="replace")
+        # 统一换行：哈希仍按原始字节计算，但返回的文本要归一化，否则
+        # Windows 上「经 Gateway 读取」与「直接读文件」会得到不同的行号和字符数，
+        # 而每个字符都会进入对话并被反复重发。
+        return content.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
 
     def _discover(
         self, root: Path

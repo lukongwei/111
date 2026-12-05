@@ -1,0 +1,1134 @@
+{
+  "version": 7,
+  "record": {
+    "identity": {
+      "formatVersion": 4,
+      "createdAt": 1791102766070,
+      "cwd": "C:\\Users\\0\\Documents\\deepseek-harness\\default-workspace",
+      "isSeeded": false,
+      "inheritedEventCount": 0
+    },
+    "rows": {
+      "title": {
+        "ver": 1,
+        "seq": 511,
+        "val": "<system-reminder> You are teammate \"main"
+      },
+      "titleInput": {
+        "ver": 3,
+        "seq": 511,
+        "val": {
+          "first": {
+            "seq": 9,
+            "text": "<system-reminder>\nYou are teammate \"maint-off\".\nYour Team Lead is named \"lead\".\nUse list_agents({}) to find your teammates and their names.\nTo message your Team Lead, use send_message({ target: \"lead\", message: \"...\" }).\nTo message another teammate, use send_message({ target: \"<teammate name>\", message: \"...\" }).\n</system-reminder>\n\n\n你是负责维护 MiniTaskFlow 的工程师。独立完成一个维护任务，不要询问、不要等待确认，做到全部交付项完成为止。\n\n第一步（不要跳过），按顺序读取这两份文件：\n1. `C:\\Users\\0\\Documents\\deepseek-harness\\default-workspace\\PROJECTS\\_experiment_sandbox\\minitaskflow-ab\\ADDENDUM_OFF.md`\n   —— 本次运行的规则、工作目录、任务出处、交付要求，以及**本次是否使用 Workspace**的规定。\n2. `C:\\Users\\0\\Documents\\deepseek-harness\\default-workspace\\PROJECTS\\_experiment_sandbox\\minitaskflow-ab\\TASK.md`\n   —— 任务卡（需求与验收标准）。\n\n然后严格按 ADDENDUM_OFF.md 执行：\n- 只在你自己的工作目录内操作，不要读/写其他项目目录；\n- 不要访问网络，不要使用子智能体；\n- 修改代码 → 运行 `python -m pytest` 全部通过 → 命令行冒烟一次 → 在自己的 git 分支上提交；\n- 严格遵守 ADDENDUM_OFF.md 里关于 Workspace 的规定。\n\n完成后，用中文写不超过 400 字的最终汇报：改了哪些文件、每个文件为什么必须改、测试结果、你是如何确定影响范围的。这段汇报就是你的最终回复。"
+          },
+          "count": 1,
+          "lastSeq": 9
+        }
+      },
+      "llmRetry": {
+        "ver": 1,
+        "seq": 511,
+        "val": {}
+      },
+      "sandboxMode": {
+        "ver": 1,
+        "seq": 511,
+        "val": "danger-full-access"
+      },
+      "goal": {
+        "ver": 6,
+        "seq": 511,
+        "val": {
+          "current": null,
+          "seenGoalIds": [],
+          "failure": null
+        }
+      },
+      "tokenUsage": {
+        "ver": 2,
+        "seq": 511,
+        "val": {
+          "totals": {
+            "uncachedInputTokens": 62554,
+            "outputTokens": 34131,
+            "cacheReadTokens": 5113216,
+            "cacheWriteTokens": 0
+          },
+          "last": {
+            "turn": 1,
+            "step": 78,
+            "buckets": {
+              "uncachedInputTokens": 168,
+              "outputTokens": 681,
+              "cacheReadTokens": 95488,
+              "cacheWriteTokens": 0
+            }
+          }
+        }
+      },
+      "contextPressure": {
+        "ver": 5,
+        "seq": 511,
+        "val": {
+          "surfaceTokens": 73316,
+          "contextWindow": 1000000,
+          "pressureTokens": 95656,
+          "sampledSurfaceTokens": 72891
+        }
+      },
+      "contextBreakdown": {
+        "ver": 5,
+        "seq": 511,
+        "val": {
+          "nodes": [
+            {
+              "seq": 8,
+              "heuristicTokens": 2001,
+              "system": true
+            },
+            {
+              "seq": 9,
+              "heuristicTokens": 259,
+              "system": false
+            },
+            {
+              "seq": 10,
+              "heuristicTokens": 434,
+              "system": false
+            },
+            {
+              "seq": 11,
+              "heuristicTokens": 193,
+              "system": false
+            },
+            {
+              "seq": 12,
+              "heuristicTokens": 556,
+              "system": false
+            },
+            {
+              "seq": 17,
+              "heuristicTokens": 67,
+              "system": false
+            },
+            {
+              "seq": 19,
+              "heuristicTokens": 320,
+              "system": false
+            },
+            {
+              "seq": 23,
+              "heuristicTokens": 65,
+              "system": false
+            },
+            {
+              "seq": 25,
+              "heuristicTokens": 327,
+              "system": false
+            },
+            {
+              "seq": 29,
+              "heuristicTokens": 97,
+              "system": false
+            },
+            {
+              "seq": 31,
+              "heuristicTokens": 1521,
+              "system": false
+            },
+            {
+              "seq": 35,
+              "heuristicTokens": 178,
+              "system": false
+            },
+            {
+              "seq": 39,
+              "heuristicTokens": 582,
+              "system": false
+            },
+            {
+              "seq": 40,
+              "heuristicTokens": 1998,
+              "system": false
+            },
+            {
+              "seq": 41,
+              "heuristicTokens": 695,
+              "system": false
+            },
+            {
+              "seq": 45,
+              "heuristicTokens": 182,
+              "system": false
+            },
+            {
+              "seq": 48,
+              "heuristicTokens": 1930,
+              "system": false
+            },
+            {
+              "seq": 49,
+              "heuristicTokens": 1203,
+              "system": false
+            },
+            {
+              "seq": 53,
+              "heuristicTokens": 158,
+              "system": false
+            },
+            {
+              "seq": 57,
+              "heuristicTokens": 1835,
+              "system": false
+            },
+            {
+              "seq": 58,
+              "heuristicTokens": 499,
+              "system": false
+            },
+            {
+              "seq": 59,
+              "heuristicTokens": 753,
+              "system": false
+            },
+            {
+              "seq": 63,
+              "heuristicTokens": 102,
+              "system": false
+            },
+            {
+              "seq": 66,
+              "heuristicTokens": 3331,
+              "system": false
+            },
+            {
+              "seq": 67,
+              "heuristicTokens": 1734,
+              "system": false
+            },
+            {
+              "seq": 71,
+              "heuristicTokens": 267,
+              "system": false
+            },
+            {
+              "seq": 75,
+              "heuristicTokens": 516,
+              "system": false
+            },
+            {
+              "seq": 76,
+              "heuristicTokens": 1321,
+              "system": false
+            },
+            {
+              "seq": 77,
+              "heuristicTokens": 306,
+              "system": false
+            },
+            {
+              "seq": 81,
+              "heuristicTokens": 141,
+              "system": false
+            },
+            {
+              "seq": 84,
+              "heuristicTokens": 842,
+              "system": false
+            },
+            {
+              "seq": 85,
+              "heuristicTokens": 1783,
+              "system": false
+            },
+            {
+              "seq": 89,
+              "heuristicTokens": 151,
+              "system": false
+            },
+            {
+              "seq": 92,
+              "heuristicTokens": 1505,
+              "system": false
+            },
+            {
+              "seq": 93,
+              "heuristicTokens": 772,
+              "system": false
+            },
+            {
+              "seq": 97,
+              "heuristicTokens": 314,
+              "system": false
+            },
+            {
+              "seq": 100,
+              "heuristicTokens": 1420,
+              "system": false
+            },
+            {
+              "seq": 101,
+              "heuristicTokens": 1340,
+              "system": false
+            },
+            {
+              "seq": 105,
+              "heuristicTokens": 134,
+              "system": false
+            },
+            {
+              "seq": 108,
+              "heuristicTokens": 1384,
+              "system": false
+            },
+            {
+              "seq": 109,
+              "heuristicTokens": 933,
+              "system": false
+            },
+            {
+              "seq": 113,
+              "heuristicTokens": 171,
+              "system": false
+            },
+            {
+              "seq": 116,
+              "heuristicTokens": 1879,
+              "system": false
+            },
+            {
+              "seq": 117,
+              "heuristicTokens": 1446,
+              "system": false
+            },
+            {
+              "seq": 121,
+              "heuristicTokens": 2049,
+              "system": false
+            },
+            {
+              "seq": 123,
+              "heuristicTokens": 30,
+              "system": false
+            },
+            {
+              "seq": 125,
+              "heuristicTokens": 49,
+              "system": false
+            },
+            {
+              "seq": 129,
+              "heuristicTokens": 207,
+              "system": false
+            },
+            {
+              "seq": 131,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 135,
+              "heuristicTokens": 134,
+              "system": false
+            },
+            {
+              "seq": 137,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 141,
+              "heuristicTokens": 617,
+              "system": false
+            },
+            {
+              "seq": 143,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 147,
+              "heuristicTokens": 266,
+              "system": false
+            },
+            {
+              "seq": 149,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 153,
+              "heuristicTokens": 250,
+              "system": false
+            },
+            {
+              "seq": 155,
+              "heuristicTokens": 55,
+              "system": false
+            },
+            {
+              "seq": 159,
+              "heuristicTokens": 275,
+              "system": false
+            },
+            {
+              "seq": 161,
+              "heuristicTokens": 50,
+              "system": false
+            },
+            {
+              "seq": 165,
+              "heuristicTokens": 226,
+              "system": false
+            },
+            {
+              "seq": 167,
+              "heuristicTokens": 50,
+              "system": false
+            },
+            {
+              "seq": 171,
+              "heuristicTokens": 337,
+              "system": false
+            },
+            {
+              "seq": 173,
+              "heuristicTokens": 50,
+              "system": false
+            },
+            {
+              "seq": 177,
+              "heuristicTokens": 130,
+              "system": false
+            },
+            {
+              "seq": 179,
+              "heuristicTokens": 50,
+              "system": false
+            },
+            {
+              "seq": 183,
+              "heuristicTokens": 197,
+              "system": false
+            },
+            {
+              "seq": 185,
+              "heuristicTokens": 50,
+              "system": false
+            },
+            {
+              "seq": 189,
+              "heuristicTokens": 294,
+              "system": false
+            },
+            {
+              "seq": 191,
+              "heuristicTokens": 56,
+              "system": false
+            },
+            {
+              "seq": 195,
+              "heuristicTokens": 847,
+              "system": false
+            },
+            {
+              "seq": 197,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 201,
+              "heuristicTokens": 782,
+              "system": false
+            },
+            {
+              "seq": 203,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 207,
+              "heuristicTokens": 389,
+              "system": false
+            },
+            {
+              "seq": 209,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 213,
+              "heuristicTokens": 607,
+              "system": false
+            },
+            {
+              "seq": 215,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 219,
+              "heuristicTokens": 594,
+              "system": false
+            },
+            {
+              "seq": 221,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 225,
+              "heuristicTokens": 258,
+              "system": false
+            },
+            {
+              "seq": 227,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 231,
+              "heuristicTokens": 1105,
+              "system": false
+            },
+            {
+              "seq": 233,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 237,
+              "heuristicTokens": 638,
+              "system": false
+            },
+            {
+              "seq": 239,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 243,
+              "heuristicTokens": 453,
+              "system": false
+            },
+            {
+              "seq": 245,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 249,
+              "heuristicTokens": 299,
+              "system": false
+            },
+            {
+              "seq": 251,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 255,
+              "heuristicTokens": 1160,
+              "system": false
+            },
+            {
+              "seq": 257,
+              "heuristicTokens": 54,
+              "system": false
+            },
+            {
+              "seq": 261,
+              "heuristicTokens": 316,
+              "system": false
+            },
+            {
+              "seq": 263,
+              "heuristicTokens": 54,
+              "system": false
+            },
+            {
+              "seq": 267,
+              "heuristicTokens": 692,
+              "system": false
+            },
+            {
+              "seq": 269,
+              "heuristicTokens": 52,
+              "system": false
+            },
+            {
+              "seq": 273,
+              "heuristicTokens": 705,
+              "system": false
+            },
+            {
+              "seq": 275,
+              "heuristicTokens": 50,
+              "system": false
+            },
+            {
+              "seq": 279,
+              "heuristicTokens": 185,
+              "system": false
+            },
+            {
+              "seq": 281,
+              "heuristicTokens": 52,
+              "system": false
+            },
+            {
+              "seq": 285,
+              "heuristicTokens": 714,
+              "system": false
+            },
+            {
+              "seq": 287,
+              "heuristicTokens": 52,
+              "system": false
+            },
+            {
+              "seq": 291,
+              "heuristicTokens": 820,
+              "system": false
+            },
+            {
+              "seq": 293,
+              "heuristicTokens": 55,
+              "system": false
+            },
+            {
+              "seq": 297,
+              "heuristicTokens": 146,
+              "system": false
+            },
+            {
+              "seq": 299,
+              "heuristicTokens": 418,
+              "system": false
+            },
+            {
+              "seq": 303,
+              "heuristicTokens": 314,
+              "system": false
+            },
+            {
+              "seq": 305,
+              "heuristicTokens": 1079,
+              "system": false
+            },
+            {
+              "seq": 309,
+              "heuristicTokens": 579,
+              "system": false
+            },
+            {
+              "seq": 311,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 315,
+              "heuristicTokens": 227,
+              "system": false
+            },
+            {
+              "seq": 317,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 321,
+              "heuristicTokens": 216,
+              "system": false
+            },
+            {
+              "seq": 323,
+              "heuristicTokens": 132,
+              "system": false
+            },
+            {
+              "seq": 327,
+              "heuristicTokens": 211,
+              "system": false
+            },
+            {
+              "seq": 329,
+              "heuristicTokens": 32,
+              "system": false
+            },
+            {
+              "seq": 333,
+              "heuristicTokens": 449,
+              "system": false
+            },
+            {
+              "seq": 335,
+              "heuristicTokens": 48,
+              "system": false
+            },
+            {
+              "seq": 339,
+              "heuristicTokens": 165,
+              "system": false
+            },
+            {
+              "seq": 341,
+              "heuristicTokens": 554,
+              "system": false
+            },
+            {
+              "seq": 345,
+              "heuristicTokens": 260,
+              "system": false
+            },
+            {
+              "seq": 347,
+              "heuristicTokens": 382,
+              "system": false
+            },
+            {
+              "seq": 351,
+              "heuristicTokens": 432,
+              "system": false
+            },
+            {
+              "seq": 353,
+              "heuristicTokens": 55,
+              "system": false
+            },
+            {
+              "seq": 357,
+              "heuristicTokens": 355,
+              "system": false
+            },
+            {
+              "seq": 359,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 363,
+              "heuristicTokens": 290,
+              "system": false
+            },
+            {
+              "seq": 365,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 369,
+              "heuristicTokens": 150,
+              "system": false
+            },
+            {
+              "seq": 371,
+              "heuristicTokens": 54,
+              "system": false
+            },
+            {
+              "seq": 375,
+              "heuristicTokens": 438,
+              "system": false
+            },
+            {
+              "seq": 377,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 381,
+              "heuristicTokens": 355,
+              "system": false
+            },
+            {
+              "seq": 383,
+              "heuristicTokens": 55,
+              "system": false
+            },
+            {
+              "seq": 387,
+              "heuristicTokens": 76,
+              "system": false
+            },
+            {
+              "seq": 389,
+              "heuristicTokens": 310,
+              "system": false
+            },
+            {
+              "seq": 393,
+              "heuristicTokens": 400,
+              "system": false
+            },
+            {
+              "seq": 395,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 399,
+              "heuristicTokens": 76,
+              "system": false
+            },
+            {
+              "seq": 401,
+              "heuristicTokens": 49,
+              "system": false
+            },
+            {
+              "seq": 405,
+              "heuristicTokens": 568,
+              "system": false
+            },
+            {
+              "seq": 407,
+              "heuristicTokens": 453,
+              "system": false
+            },
+            {
+              "seq": 411,
+              "heuristicTokens": 1189,
+              "system": false
+            },
+            {
+              "seq": 413,
+              "heuristicTokens": 517,
+              "system": false
+            },
+            {
+              "seq": 417,
+              "heuristicTokens": 494,
+              "system": false
+            },
+            {
+              "seq": 419,
+              "heuristicTokens": 50,
+              "system": false
+            },
+            {
+              "seq": 423,
+              "heuristicTokens": 93,
+              "system": false
+            },
+            {
+              "seq": 425,
+              "heuristicTokens": 50,
+              "system": false
+            },
+            {
+              "seq": 429,
+              "heuristicTokens": 295,
+              "system": false
+            },
+            {
+              "seq": 431,
+              "heuristicTokens": 50,
+              "system": false
+            },
+            {
+              "seq": 435,
+              "heuristicTokens": 413,
+              "system": false
+            },
+            {
+              "seq": 437,
+              "heuristicTokens": 52,
+              "system": false
+            },
+            {
+              "seq": 441,
+              "heuristicTokens": 153,
+              "system": false
+            },
+            {
+              "seq": 443,
+              "heuristicTokens": 52,
+              "system": false
+            },
+            {
+              "seq": 447,
+              "heuristicTokens": 208,
+              "system": false
+            },
+            {
+              "seq": 449,
+              "heuristicTokens": 52,
+              "system": false
+            },
+            {
+              "seq": 453,
+              "heuristicTokens": 366,
+              "system": false
+            },
+            {
+              "seq": 455,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 459,
+              "heuristicTokens": 147,
+              "system": false
+            },
+            {
+              "seq": 461,
+              "heuristicTokens": 53,
+              "system": false
+            },
+            {
+              "seq": 465,
+              "heuristicTokens": 166,
+              "system": false
+            },
+            {
+              "seq": 467,
+              "heuristicTokens": 336,
+              "system": false
+            },
+            {
+              "seq": 471,
+              "heuristicTokens": 103,
+              "system": false
+            },
+            {
+              "seq": 473,
+              "heuristicTokens": 1652,
+              "system": false
+            },
+            {
+              "seq": 477,
+              "heuristicTokens": 287,
+              "system": false
+            },
+            {
+              "seq": 479,
+              "heuristicTokens": 72,
+              "system": false
+            },
+            {
+              "seq": 481,
+              "heuristicTokens": 54,
+              "system": false
+            },
+            {
+              "seq": 485,
+              "heuristicTokens": 260,
+              "system": false
+            },
+            {
+              "seq": 487,
+              "heuristicTokens": 226,
+              "system": false
+            },
+            {
+              "seq": 491,
+              "heuristicTokens": 125,
+              "system": false
+            },
+            {
+              "seq": 493,
+              "heuristicTokens": 99,
+              "system": false
+            },
+            {
+              "seq": 497,
+              "heuristicTokens": 201,
+              "system": false
+            },
+            {
+              "seq": 499,
+              "heuristicTokens": 125,
+              "system": false
+            },
+            {
+              "seq": 503,
+              "heuristicTokens": 409,
+              "system": false
+            },
+            {
+              "seq": 505,
+              "heuristicTokens": 101,
+              "system": false
+            },
+            {
+              "seq": 509,
+              "heuristicTokens": 425,
+              "system": false
+            }
+          ],
+          "breakdown": {
+            "systemTokens": 2001,
+            "toolsTokens": 6415,
+            "messageTokens": 71315
+          }
+        }
+      },
+      "turnBoundary": {
+        "ver": 2,
+        "seq": 511,
+        "val": {
+          "openTurnStartSeq": null,
+          "lastStepStartSeq": 507,
+          "lastStepBoundary": {
+            "kind": "end",
+            "seq": 510
+          },
+          "lastTurn": 1
+        }
+      },
+      "inbox": {
+        "ver": 1,
+        "seq": 511,
+        "val": {
+          "next-turn": [],
+          "next-step": []
+        }
+      },
+      "sessionStats": {
+        "ver": 1,
+        "seq": 511,
+        "val": {
+          "turns": 1,
+          "steps": 78,
+          "llmMs": 174393,
+          "toolMs": 65051,
+          "ttftMs": 63488,
+          "ttftSteps": 78,
+          "decodeMs": 110905,
+          "decodeTokens": 34131,
+          "lastTurn": 1,
+          "openStep": null,
+          "pendingCalls": {}
+        }
+      },
+      "turnOutline": {
+        "ver": 2,
+        "seq": 511,
+        "val": {
+          "turns": [
+            {
+              "turn": 1,
+              "seq": 5,
+              "prompt": "<system-reminder> You are teammate \"maint-off\". Y…",
+              "response": "已完成全部交付项。最终汇报： **改动文件与原因** - `app/domain/enums.py`：新增 `TaskStatus.BLOCKED`（值 `blocked`，`order=2`，非终态），插在 IN_PROGRESS 与…"
+            }
+          ],
+          "draft": ""
+        }
+      },
+      "agentPreset": {
+        "ver": 1,
+        "seq": 511,
+        "val": "standard"
+      },
+      "userQuestions": {
+        "ver": 2,
+        "seq": 511,
+        "val": {
+          "inheritedEventCount": 0,
+          "timed": false,
+          "questions": {
+            "active": [],
+            "settled": []
+          }
+        }
+      },
+      "subagentCatalog": {
+        "ver": 3,
+        "seq": 511,
+        "val": {
+          "inheritedEventCount": 0
+        }
+      },
+      "subagentTiming": {
+        "ver": 3,
+        "seq": 511,
+        "val": {
+          "descriptorSeen": true,
+          "settledMs": 241406,
+          "lastTurnCompleted": true
+        }
+      },
+      "subagent": {
+        "ver": 2,
+        "seq": 511,
+        "val": {
+          "identity": {
+            "mode": "continuable",
+            "label": "OFF 臂：只维护代码，不使用 Workspace",
+            "seq": 0
+          }
+        }
+      },
+      "permissions": {
+        "ver": 2,
+        "seq": 511,
+        "val": {
+          "preset": "danger-full-access",
+          "sandbox": "danger-full-access",
+          "approval": "never",
+          "seeded": false
+        }
+      },
+      "todos": {
+        "ver": 2,
+        "seq": 511,
+        "val": null
+      },
+      "plan": {
+        "ver": 3,
+        "seq": 511,
+        "val": {
+          "active": false,
+          "wanted": null,
+          "running": null,
+          "activeAtLastHeader": false
+        }
+      },
+      "subagentModelSelectionPolicy": {
+        "ver": 1,
+        "seq": 511,
+        "val": null
+      },
+      "modelSelection": {
+        "ver": 2,
+        "seq": 511,
+        "val": {
+          "lastUsed": {
+            "provider": "deepseek-account",
+            "model": "deepseek-flash",
+            "reasoningEffort": "high"
+          },
+          "pending": null
+        }
+      },
+      "sessionListMetadata": {
+        "ver": 1,
+        "seq": 511,
+        "val": {
+          "blank": false,
+          "lastPromptAt": 1791102766111
+        }
+      },
+      "imageLimits": {
+        "ver": 1,
+        "seq": 511,
+        "val": null
+      },
+      "agentTeam": {
+        "ver": 4,
+        "seq": 511,
+        "val": {
+          "id": "f897cd5d-493c-4629-a18a-8c1d2b09d67e",
+          "members": [],
+          "tasks": [],
+          "messages": [],
+          "delivered": [],
+          "nextTaskNumber": 1
+        }
+      }
+    }
+  }
+}

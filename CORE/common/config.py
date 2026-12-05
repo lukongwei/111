@@ -28,6 +28,9 @@ class WorkspaceConfig:
     index_database: Path
     allow_direct_filesystem_access: bool
     gateway_required: bool
+    log_level: str = "INFO"
+    log_max_bytes: int = 5 * 1024 * 1024
+    log_backup_count: int = 5
 
 
 def load_config(root: Path | str) -> WorkspaceConfig:
@@ -44,6 +47,7 @@ def load_config(root: Path | str) -> WorkspaceConfig:
     workspace = raw["workspace"]
     paths = raw["paths"]
     runtime = raw["runtime"]
+    logging_config = raw.get("logging", {})
 
     return WorkspaceConfig(
         root=workspace_root,
@@ -55,5 +59,8 @@ def load_config(root: Path | str) -> WorkspaceConfig:
         index_database=workspace_root / paths["index_database"],
         allow_direct_filesystem_access=runtime["allow_direct_filesystem_access"],
         gateway_required=runtime["gateway_required"],
+        log_level=str(logging_config.get("level", "INFO")),
+        log_max_bytes=int(logging_config.get("max_bytes", 5 * 1024 * 1024)),
+        log_backup_count=int(logging_config.get("backup_count", 5)),
     )
 

@@ -14,6 +14,7 @@ from CORE.gateway import ContextGateway
 from CORE.index import IndexDatabase, IndexService
 from CORE.maintenance import MaintenanceService
 from CORE.protocol import ContextBudget, GatewayRequest
+from CORE.semantic import SemanticService
 
 
 def _json(value: object) -> None:
@@ -61,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
             response = gateway.handle(json.loads(args.payload))
             _json(response.as_dict())
         elif args.command == "context":
-            engine = ContextEngine(ContextGateway(index))
+            engine = ContextEngine(ContextGateway(index), semantic=SemanticService(database))
             package = engine.assemble(args.project_id, args.task)
             _json({"task": package.task, "project_id": package.project_id,
                    "items": [item.__dict__ for item in package.items],

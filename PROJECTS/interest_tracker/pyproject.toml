@@ -1,0 +1,9 @@
+[project]
+name = "interest_tracker"
+version = "0.1.0"
+description = "A deterministic project for testing AI Workspace retrieval and context quality."
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+interest-tracker = "interest_tracker.main:main"

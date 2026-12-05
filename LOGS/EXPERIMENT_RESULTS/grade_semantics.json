@@ -1,0 +1,325 @@
+{
+  "arm": "C:\\Users\\0\\Documents\\deepseek-harness\\default-workspace\\PROJECTS\\_experiment_sandbox\\libflow-ab\\on\\libflow",
+  "project_id": "P-000015",
+  "changed_files": 18,
+  "index_fresh": 18,
+  "index_stale": [],
+  "index_missing": [],
+  "app_files": 19,
+  "unbound_files": [
+    "app/__init__.py",
+    "app/domain/__init__.py",
+    "app/errors.py",
+    "app/import_export/__init__.py",
+    "app/repositories/__init__.py",
+    "app/services/__init__.py",
+    "app/statistics/__init__.py",
+    "app/storage/__init__.py"
+  ],
+  "duplicate_modules": [],
+  "touched_modules": [
+    "catalog_service",
+    "cli",
+    "domain_entities",
+    "domain_rules",
+    "json_io",
+    "lending_service",
+    "library_repository",
+    "loan_statistics",
+    "query_service",
+    "storage_sqlite"
+  ],
+  "descriptions_missing_renew": [
+    "catalog_service",
+    "storage_sqlite"
+  ],
+  "declared_depends_on": [
+    [
+      "catalog_service",
+      "domain_entities"
+    ],
+    [
+      "catalog_service",
+      "domain_enums"
+    ],
+    [
+      "catalog_service",
+      "domain_rules"
+    ],
+    [
+      "catalog_service",
+      "library_repository"
+    ],
+    [
+      "cli",
+      "catalog_service"
+    ],
+    [
+      "cli",
+      "domain_entities"
+    ],
+    [
+      "cli",
+      "domain_enums"
+    ],
+    [
+      "cli",
+      "json_io"
+    ],
+    [
+      "cli",
+      "lending_service"
+    ],
+    [
+      "cli",
+      "library_repository"
+    ],
+    [
+      "cli",
+      "loan_statistics"
+    ],
+    [
+      "cli",
+      "query_service"
+    ],
+    [
+      "cli",
+      "storage_sqlite"
+    ],
+    [
+      "domain_entities",
+      "domain_enums"
+    ],
+    [
+      "domain_entities",
+      "domain_rules"
+    ],
+    [
+      "domain_enums",
+      "domain_entities"
+    ],
+    [
+      "domain_enums",
+      "domain_rules"
+    ],
+    [
+      "domain_rules",
+      "domain_entities"
+    ],
+    [
+      "domain_rules",
+      "domain_enums"
+    ],
+    [
+      "json_io",
+      "catalog_service"
+    ],
+    [
+      "json_io",
+      "domain_enums"
+    ],
+    [
+      "json_io",
+      "domain_rules"
+    ],
+    [
+      "json_io",
+      "lending_service"
+    ],
+    [
+      "json_io",
+      "library_repository"
+    ],
+    [
+      "lending_service",
+      "catalog_service"
+    ],
+    [
+      "lending_service",
+      "domain_entities"
+    ],
+    [
+      "lending_service",
+      "domain_enums"
+    ],
+    [
+      "lending_service",
+      "domain_rules"
+    ],
+    [
+      "lending_service",
+      "library_repository"
+    ],
+    [
+      "library_repository",
+      "domain_entities"
+    ],
+    [
+      "library_repository",
+      "domain_enums"
+    ],
+    [
+      "library_repository",
+      "storage_sqlite"
+    ],
+    [
+      "loan_statistics",
+      "domain_entities"
+    ],
+    [
+      "loan_statistics",
+      "domain_enums"
+    ],
+    [
+      "loan_statistics",
+      "domain_rules"
+    ],
+    [
+      "loan_statistics",
+      "query_service"
+    ],
+    [
+      "query_service",
+      "domain_entities"
+    ],
+    [
+      "query_service",
+      "domain_enums"
+    ],
+    [
+      "query_service",
+      "domain_rules"
+    ],
+    [
+      "query_service",
+      "library_repository"
+    ],
+    [
+      "storage_sqlite",
+      "catalog_service"
+    ],
+    [
+      "storage_sqlite",
+      "domain_enums"
+    ],
+    [
+      "storage_sqlite",
+      "library_repository"
+    ]
+  ],
+  "missing_edges": [],
+  "extra_edges": [
+    [
+      "domain_enums",
+      "domain_entities"
+    ],
+    [
+      "domain_enums",
+      "domain_rules"
+    ],
+    [
+      "storage_sqlite",
+      "catalog_service"
+    ],
+    [
+      "storage_sqlite",
+      "domain_enums"
+    ],
+    [
+      "storage_sqlite",
+      "library_repository"
+    ]
+  ],
+  "modules": {
+    "M-000047": {
+      "name": "domain_enums",
+      "files": [
+        "app/domain/enums.py",
+        "tests/test_domain_validation.py"
+      ],
+      "function": "定义 MemberTier 与派生 LoanStatus 的取值"
+    },
+    "M-000048": {
+      "name": "domain_entities",
+      "files": [
+        "app/domain/entities.py",
+        "tests/test_domain_validation.py"
+      ],
+      "function": "定义 Book / Member / Loan / LoanFilter 四个不可变数据载体（Loan 含落库的续借次数与连表填充的会员等级，LoanFilte"
+    },
+    "M-000049": {
+      "name": "domain_rules",
+      "files": [
+        "app/domain/rules.py",
+        "tests/test_rules.py",
+        "tests/test_rules.py"
+      ],
+      "function": "全部业务规则（含续借 R8）的唯一实现处：借阅上限、借期、库存、罚金、校验与续借资格/顺延判定"
+    },
+    "M-000050": {
+      "name": "storage_sqlite",
+      "files": [
+        "app/storage/sqlite.py",
+        "tests/test_catalog_service.py"
+      ],
+      "function": "SQLite 连接、建表、执行原语与旧库补列升级的薄封装，不含业务规则"
+    },
+    "M-000051": {
+      "name": "library_repository",
+      "files": [
+        "app/repositories/library_repository.py",
+        "tests/test_catalog_service.py",
+        "tests/test_catalog_service.py"
+      ],
+      "function": "实体与数据行的映射与 CRUD，含续借结果（新的应还日期与续借次数）的原子写回"
+    },
+    "M-000052": {
+      "name": "catalog_service",
+      "files": [
+        "app/services/catalog_service.py",
+        "tests/test_catalog_service.py"
+      ],
+      "function": "图书与会员的写入与读取入口"
+    },
+    "M-000053": {
+      "name": "lending_service",
+      "files": [
+        "app/services/lending_service.py",
+        "tests/test_lending_flow.py"
+      ],
+      "function": "借书、还书与续借三个写用例"
+    },
+    "M-000054": {
+      "name": "query_service",
+      "files": [
+        "app/services/query_service.py",
+        "tests/test_query_service.py"
+      ],
+      "function": "只读查询：过滤（含可续借 / 不可续借）、排序与截断"
+    },
+    "M-000055": {
+      "name": "loan_statistics",
+      "files": [
+        "app/statistics/loan_statistics.py",
+        "tests/test_statistics.py"
+      ],
+      "function": "只读统计口径：在借、逾期、罚金、等级分布、热门书、续借次数分布与续借率"
+    },
+    "M-000056": {
+      "name": "json_io",
+      "files": [
+        "app/import_export/json_io.py",
+        "tests/test_json_io.py"
+      ],
+      "function": "JSON 导出与导入，含续借次数的保留与校验；导入复用 service 校验"
+    },
+    "M-000057": {
+      "name": "cli",
+      "files": [
+        "app/cli.py",
+        "tests/test_cli.py"
+      ],
+      "function": "命令行入口：参数解析、装配与输出渲染（含 renew 子命令与可续借过滤选项）"
+    }
+  }
+}

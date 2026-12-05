@@ -15,3 +15,10 @@ index_database = "DASHBOARD/data/index.sqlite3"
 allow_direct_filesystem_access = false
 gateway_required = true
 
+
+
+[logging]
+# 运行时结构化日志写入 LOGS/runtime/application.jsonl。
+level = "INFO"
+max_bytes = 5242880
+backup_count = 5

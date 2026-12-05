@@ -2,13 +2,27 @@
 
 > 用途：这份文档用于人工复查，也可以整体复制给其他 GPT 做架构、代码和安全审查。
 >
-> 代码基线：`aead420 fix: harden gateway and audit security boundaries`（基础 MVP 提交为 `1225cc1`）
+> 代码基线：`faf859e fix: harden gateway and audit security boundaries`（基础 MVP 提交为 `1225cc1`）
+>
+> 当前工作区增量：Semantic Layer v0.1、`DASHBOARD/backend/console.py` 控制台 API、简体中文原生前端、`scripts/bootstrap_interest_tracker.py` 与 `tests/test_interest_tracker_acceptance.py`（尚未提交）
+>
+> 当前全量测试：204 个用例，203 通过，1 跳过（Windows 符号链接权限限制）
 >
 > 复查日期：2026-10-03（Asia/Tokyo）
 
 ## 0. 先看结论
 
 这是一个本地 AI Workspace 的全链路 MVP，不是生产级完成品。
+
+在 Workspace 之外，本仓库还实现了 Agent 实验基础设施，用来回答：
+
+```text
+在控制其他变量不变的情况下，Workspace 是否降低 Agent 完成软件工程任务的成本？
+如果降低，是通过什么 Workspace 机制改变了 Agent 的工程行为？
+```
+
+它由 `CORE/experiments/`、`/api/console/experiments/*` 与 GUI 的 `#/experiments` 组成；
+内置 Agent 是确定性参考夹具（本仓库没有 LLM Provider），不能作为真实 LLM 结论。
 
 核心目标：
 
@@ -47,11 +61,14 @@ SQLite + Project Filesystem
 - 基础 `imports` / `calls` / `tests` / `contains` Relation
 - Context Gateway
 - 项目隔离、敏感路径保护、读取粒度、Context Budget
-- Context Engine
+- Context Engine（关系扩展 + 可选语义扩展）
 - 模型无关 Agent Adapter
-- Dashboard JSON HTTP API
+- Dashboard JSON HTTP API、`/api/console/*` 控制台 API 与 `/api/system/*` 系统 API
+- 简体中文原生工作区控制台（项目 / 代码浏览 / 语义 / 上下文构建 / 系统）
 - Operation / Decision / Change / Token Audit
 - Maintenance 健康检查
+- Semantic Layer v0.1：Problem、Goal、Module、Implementation、可追溯关系、Provenance、标签、注释、History、组合查询和 Drift Review 记录
+- `scripts/bootstrap_interest_tracker.py` 幂等演示引导与真实项目验收测试
 
 本轮安全修复后的结论：
 
@@ -63,8 +80,10 @@ SQLite + Project Filesystem
 
 - 只对 Python 做 AST Symbol / Relation。
 - Relation 是基础确定性分析，不是完整静态类型分析。
-- Dashboard 目前主要是 JSON API，没有完整前端 UI。
+- Dashboard 现在是标准库 JSON HTTP API 加简体中文原生前端；无框架、无构建步骤、无外部 CDN，仅允许回环地址且无认证。
+- SQLite FTS5 对中文按连续 CJK 串分词，中文任务串直接 Text Search 基本不会命中；中文语义定位依赖 Semantic Layer 与 ContextEngine 语义扩展。
 - Git History、复杂 Git rename、文档冲突检查、Token 异常检测和多进程并发写入仍未完成。
+- Semantic Layer 的自动 Review、Goal 冲突消解、必要性/最优性判断、Human 身份认证与 Problem 修改确认工作流、完整 Drift 检测仍未完成。
 
 ## 1. 当前治理状态
 
@@ -87,14 +106,16 @@ AI_WORKSPACE/
 │   ├── context/              Context 组装
 │   ├── protocol/             结构化 Request / Response 模型
 │   ├── adapter/              模型无关 Agent Adapter
+│   ├── experiments/          A/B 实验运行器、Debugger、Debug Cache、Analyzer
 │   ├── audit/                Append-only 审计写入器
 │   ├── maintenance/          确定性健康检查
 │   └── common/               配置和启动入口
-├── PROJECTS/                 项目目录和项目模板
+├── PROJECTS/                 项目目录、项目模板与实验夹具项目（experiment_target）
 ├── DASHBOARD/
-│   ├── backend/              Dashboard JSON HTTP API
-│   ├── frontend/             前端预留
-│   └── data/                 中央 SQLite 数据库位置
+│   ├── backend/              Dashboard JSON HTTP API、Console API、System API、Experiments API
+│   ├── frontend/             简体中文原生前端（HTML / CSS / JS）
+│   └── data/                 中央 SQLite 数据库与独立 Debug Cache（experiments.sqlite3）
+├── scripts/                  引导与运维脚本（含 run_tests.py、bootstrap_experiment_demo.py）
 ├── LOGS/                     决策和日志说明
 ├── TASKS/                    Task 记录
 ├── tests/                    自动化测试
@@ -180,6 +201,8 @@ Gateway READ Symbol / File
         v
 LLM 生成修改建议或代码变更
 ```
+
+中文任务在 FTS5 无法命中时，ContextEngine 会补充 SemanticService 语义候选，并把 Module / Goal / Problem 展开到 Implementation 文件 / Symbol；每个 ContextItem 可携带可选 `semantic` 元数据。
 
 ### 3.3 代码依赖方向
 
@@ -303,12 +326,57 @@ AgentAdapter.run(request, model_callback)
 当前 API：
 
 ```text
-GET /api/overview
-GET /api/projects
-GET /api/alerts
+GET  /api/console/projects
+POST /api/console/projects
+POST /api/console/projects/{pid}/scan
+POST /api/console/projects/{pid}/code
+GET  /api/console/projects/{pid}/search
+GET  /api/console/projects/{pid}/semantic/modules/{mid}/meaning
+GET  /api/console/projects/{pid}/semantic/goals/{gid}/modules
+POST /api/console/projects/{pid}/context
+GET  /api/system/overview
+GET  /api/system/health
+GET  /api/system/audit
+GET  /api/system/status
+GET  /api/overview
+GET  /api/projects
+GET  /api/alerts
 ```
 
 Dashboard 只读共享 SQLite 聚合结果，不是另一个项目数据库。
+
+### Console / 前端
+
+主要文件：
+
+- [`DASHBOARD/backend/console.py`](DASHBOARD/backend/console.py)：ConsoleService 与 ConsoleGateway，桥接 Index、Semantic 和 Context。
+- [`DASHBOARD/backend/server.py`](DASHBOARD/backend/server.py)：`/api/console/*` 与 `/api/system/*` 路由、UTF-8 JSON、静态资源。
+- [`DASHBOARD/backend/CONSOLE_API_CONTRACT.md`](DASHBOARD/backend/CONSOLE_API_CONTRACT.md)：冻结的 API 契约。
+- [`DASHBOARD/frontend/index.html`](DASHBOARD/frontend/index.html)、`styles.css`、`app.js`：简体中文原生前端。
+
+前端只调用 JSON API，不直接读 SQLite 或项目文件。启动方式：
+
+```powershell
+python -m DASHBOARD.backend --port 8765
+```
+
+浏览器访问 <http://127.0.0.1:8765/>，页面包括项目、代码浏览、语义、上下文构建和系统。
+
+### Semantic Layer
+
+主要文件：
+
+- [`CORE/semantic/service.py`](CORE/semantic/service.py)：Problem、Goal、Module、Implementation、关系、标签、注释、组合查询。
+- [`CORE/index/database.py`](CORE/index/database.py)：Semantic schema（版本 6）、历史与 Problem 保护。
+- [`CORE/context/engine.py`](CORE/context/engine.py)：可选 SemanticService 集成，ContextItem 携带 `semantic`。
+
+演示引导：
+
+```powershell
+python scripts/bootstrap_interest_tracker.py
+```
+
+该命令幂等注册、扫描并索引 `PROJECTS/interest_tracker`，写入 Problem `个性化内容推荐` -> Goal `Calculate user interest score` -> Module `Interest Scoring` -> Implementation `scoring.py`，并附加标签、注释和支撑推荐流程的模块；重复运行不会重复插入。
 
 ### Audit
 
@@ -326,6 +394,30 @@ token_audit
 ```
 
 当前 API 只提供追加写入，不提供静默修改历史的接口。
+
+### Experiments（A/B 实验、Debugger、Analyzer）
+
+主要文件：
+
+- [`CORE/experiments/models.py`](CORE/experiments/models.py)：Experiment / TaskCard / AgentRun / TraceEvent / Metric / AnalysisResult 与结构化枚举。
+- [`CORE/experiments/cache.py`](CORE/experiments/cache.py)：独立 Debug Cache（`DASHBOARD/data/experiments.sqlite3`）与只读 `TraceReader`。
+- [`CORE/experiments/debugger.py`](CORE/experiments/debugger.py)：只记录事实的 Trace 写入器与 Debug 开关。
+- [`CORE/experiments/tools.py`](CORE/experiments/tools.py)：实验条件权限层（Workspace ON / OFF 在这里生效）。
+- [`CORE/experiments/agents.py`](CORE/experiments/agents.py)：`AgentExecutor` 边界、确定性参考 Agent、子进程 Agent。
+- [`CORE/experiments/runner.py`](CORE/experiments/runner.py)：受控变量、沙箱快照、Run 记录与复现信息。
+- [`CORE/experiments/analyzer.py`](CORE/experiments/analyzer.py)：第一层配对盲测 + Bootstrap 95% CI；第二层机制分析。
+- [`DASHBOARD/backend/experiments.py`](DASHBOARD/backend/experiments.py) 与 [`DASHBOARD/backend/EXPERIMENTS_API.md`](DASHBOARD/backend/EXPERIMENTS_API.md)：HTTP 契约。
+
+需要复查的边界：
+
+1. Task Prompt 是否在两个条件间逐字节相同（`prompt_hash` 校验）？
+2. Workspace ON / OFF 是否由工具权限控制，而不是靠修改 Prompt？
+3. Debug Cache 是否与正式 Index 物理分离？Analyzer 是否真的无法写入原始 Trace？
+4. Debug OFF 时 Run 是否仍然完整记录，且 Workspace 功能不受影响？
+5. 实验是否修改了源仓库？（Runner 只在 `PROJECTS/_experiment_sandbox/.../work` 副本上运行）
+6. 内置 `reference-replay-agent` 是否被明确标注为夹具，而不是被当成真实 LLM 结论？
+
+设计与 TODO 见 [`EXPERIMENTS.md`](EXPERIMENTS.md)。
 
 ## 5. 主要 API 示例
 
@@ -388,16 +480,16 @@ python -m DASHBOARD.backend --port 8765
 执行：
 
 ```powershell
+python scripts/run_tests.py          # 受限 Windows 沙箱下的完整入口（含临时目录兼容层）
 python -m unittest discover -s tests -v
 python -m compileall -q CORE DASHBOARD tests
 git diff --check
 ```
 
-本轮安全修复后的验证结果：
+当前全量验证结果：
 
 ```text
-30 tests passed
-1 symbolic-link test skipped
+204 tests run, 203 passed, 1 skipped (Windows 符号链接权限限制)
 ```
 
 测试文件：
@@ -405,9 +497,18 @@ git diff --check
 - [`tests/test_index.py`](tests/test_index.py)：文件发现、ID、增量、删除、移动、Hash、事务回滚。
 - [`tests/test_platform.py`](tests/test_platform.py)：Search、Symbol、Relation、Gateway、Context、Adapter、Dashboard、Audit、Maintenance。
 - [`tests/test_contracts.py`](tests/test_contracts.py)：协议校验、schema version。
+- [`tests/test_semantic_platform.py`](tests/test_semantic_platform.py)：标签、注释、组合查询与 ContextEngine 语义扩展。
+- [`tests/test_console_api.py`](tests/test_console_api.py)：控制台 HTTP API 契约、错误路径与静态资源。
+- [`tests/test_interest_tracker_acceptance.py`](tests/test_interest_tracker_acceptance.py)：真实示例项目语义链、幂等引导与七个中文任务验收。
+- [`tests/test_experiments.py`](tests/test_experiments.py)：实验对象、Debug Cache、append-only 触发器、只读 TraceReader、Debugger 开关、工具权限与 Trace 事实。
+- [`tests/test_experiment_runner.py`](tests/test_experiment_runner.py)：A/B 端到端、沙箱隔离、Debug OFF、复现校验、commit 钉住、子进程 Agent。
+- [`tests/test_experiment_analyzer.py`](tests/test_experiment_analyzer.py)：配对 Bootstrap、结论判定、派生指标、机制指标、Trace 不可变。
+- [`tests/test_experiment_api.py`](tests/test_experiment_api.py)：Experiments HTTP 契约、错误码、Debug Cache 与 Index 分离、实验页面静态资源。
 - [`tests/test_workspace.py`](tests/test_workspace.py)：配置和目录边界。
 
 注意：符号链接测试在当前 Windows 环境因权限限制跳过，不代表符号链接行为被完整验证。
+受限 Windows 沙箱下 `tempfile.mkdtemp()` 的 0o700 DACL 会导致 `python -m unittest discover -s tests`
+在 setUp 阶段失败（与项目代码无关）；`scripts/run_tests.py` 安装 `tests/__init__.py` 中的兼容层后运行同一套测试。
 
 ## 7. 复查重点
 
@@ -441,7 +542,7 @@ git diff --check
 
 1. 不可信 Agent 如果与 Gateway/Index 同进程运行，仍可通过 Python 能力直接访问文件或 SQLite；这是当前最高优先级的未解决风险，需要 OS/进程沙箱。
 2. 敏感路径判断是保守规则集合匹配；现有测试覆盖若干常见变体，仍应做系统化 fuzzing，并关注平台路径语义和新凭据命名。
-3. SQLite schema 当前为版本 3；版本 2 只做结构补齐和版本提升，尚无通用 migration 工具。
+3. SQLite schema 当前为版本 6；版本 2/3/4 只做结构补齐和版本提升，尚无通用 migration 工具。
 4. FTS5 依赖当前 Python SQLite 编译选项，跨环境部署需要检查 FTS5 可用性。
 5. Relation 的 `calls` 是基础启发式分析，不能当作完整调用图。
 6. `called_by` / `tested_by` 等反向关系需要确认是查询时反向推导，还是数据库中显式维护。
@@ -451,6 +552,7 @@ git diff --check
 10. Index 读取原始文件使用 UTF-8 replacement，二进制和超大文件策略需要明确。
 11. 应用层 Gateway 修复不能替代不可信 Agent 的 OS 级隔离；需要独立进程、独立 OS 用户或沙箱才能形成真正能力边界。
 12. SQLite 审计表触发器与连接 authorizer 主要防止应用内误操作/常规 SQL 修改，不是对数据库文件所有者的密码学防篡改日志。
+13. Semantic Layer 当前是可追溯语义事实层，不是自动 Review 引擎；需审查 I1-I7 是否由数据库约束和契约测试真正覆盖。
 
 ### P2：后续质量提升
 
@@ -461,6 +563,7 @@ git diff --check
 5. 增加 Dashboard 前端和可视化关系图。
 6. 增加并发扫描、锁、崩溃恢复和长期运行测试。
 7. 接入真实 Agent Provider 时，确保 Provider 只收到 Context Package，不收到项目根路径或 SQLite 路径。
+8. 增加 Semantic Layer 的跨项目图查询、Human 确认提案流、语义关系签名和更强的 Drift 检测。
 
 ## 8. 复查输出格式
 
@@ -510,11 +613,11 @@ git diff --check
 
 项目复查基线：
 - 基础 Git commit: 1225cc1
-- 本次被审查对象: commit aead420（应用层安全修复）
+- 本次被审查对象: commit faf859e 之后的 Semantic Layer v0.1、控制台 API、简体中文前端、演示引导与验收测试（工作区未提交变更）
 - Python: 3.11+
 - Runtime dependencies: Python standard library
 - Test command: python -m unittest discover -s tests -v
-- Expected after this change set: 30 passed, 1 symbolic-link test skipped on restricted Windows environments
+- Expected after this change set: 166 tests run, 56 passed, 1 symbolic-link test skipped on restricted Windows environments
 
 请把以上修复状态视为待独立验证的实现主张，不要仅凭本说明或测试通过认定安全。尤其要判断审计保护是否被夸大，以及预算 session 和同进程威胁模型是否满足部署目标。
 

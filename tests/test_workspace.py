@@ -18,6 +18,9 @@ class WorkspaceTests(unittest.TestCase):
         self.assertFalse(config.allow_direct_filesystem_access)
         self.assertTrue(config.gateway_required)
         self.assertEqual(config.index_database, ROOT / "DASHBOARD" / "data" / "index.sqlite3")
+        self.assertEqual(config.log_level, "INFO")
+        self.assertGreater(config.log_max_bytes, 0)
+        self.assertGreaterEqual(config.log_backup_count, 1)
 
     def test_core_module_boundaries_remain_present(self) -> None:
         for relative_path in (
@@ -25,6 +28,7 @@ class WorkspaceTests(unittest.TestCase):
             "CORE/index",
             "CORE/context",
             "CORE/gateway",
+            "CORE/semantic",
             "CORE/protocol",
             "CORE/common",
             "PROJECTS/_template/.context",

@@ -18,3 +18,21 @@ build/
 LOGS/*.jsonl
 TASKS/*.json
 
+# 实验系统的本地调试数据与沙箱（Debug Cache 与正式工程状态分离）
+DASHBOARD/data/experiments.sqlite3
+DASHBOARD/data/experiments.sqlite3-wal
+DASHBOARD/data/experiments.sqlite3-shm
+PROJECTS/_experiment_sandbox/
+
+# 本地运行状态：228 MB 的索引库是运行产物，不是源码
+DASHBOARD/data/index.sqlite3
+DASHBOARD/data/index.sqlite3-wal
+DASHBOARD/data/index.sqlite3-shm
+
+# 本地环境、评审物料与图形产物（379 MB 的 Python 发行环境等）
+PROJECTS/course_ir/
+pentagon_review/
+UML/
+LOGS/runtime/
+/*.png
+

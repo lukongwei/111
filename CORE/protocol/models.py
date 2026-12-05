@@ -31,12 +31,25 @@ class GatewayRequest:
     mode: str = "text"
     limit: int = 10
     language: str | None = None
+    #: 只读取指定行范围（1-based，含两端）；用于"给指针、按需取正文"，避免整文件进上下文。
+    start_line: int | None = None
+    end_line: int | None = None
+
+    @property
+    def line_window(self) -> tuple[int, int] | None:
+        """规范化后的行范围；两端都未指定时返回 ``None``（表示读整个对象）。"""
+
+        if self.start_line is None and self.end_line is None:
+            return None
+        start = self.start_line if self.start_line is not None else 1
+        end = self.end_line if self.end_line is not None else 10 ** 9
+        return start, end
 
     @classmethod
     def from_dict(cls, payload: dict[str, Any]) -> "GatewayRequest":
         allowed = {
             "op", "project_id", "agent", "task", "query", "scope", "id",
-            "relation", "mode", "limit", "language",
+            "relation", "mode", "limit", "language", "start_line", "end_line",
         }
         unknown = set(payload) - allowed
         if unknown:
@@ -51,6 +64,18 @@ class GatewayRequest:
         limit = payload.get("limit", 10)
         if not isinstance(limit, int) or isinstance(limit, bool):
             raise ValueError("limit 必须是整数")
+        for key in ("start_line", "end_line"):
+            value = payload.get(key)
+            if value is None:
+                continue
+            if not isinstance(value, int) or isinstance(value, bool):
+                raise ValueError(f"{key} 必须是整数")
+            if value < 1:
+                raise ValueError(f"{key} 必须 >= 1")
+        start_line = payload.get("start_line")
+        end_line = payload.get("end_line")
+        if start_line is not None and end_line is not None and end_line < start_line:
+            raise ValueError("end_line 不能小于 start_line")
         return cls(**payload)
 
 

@@ -20,12 +20,41 @@ class PythonSymbolIndexer:
         self.connection = connection
 
     def index_project(self, project_id: str, root: Path) -> dict[str, int]:
-        files = self.connection.execute(
-            "SELECT file_id, current_path FROM files WHERE project_id = ? "
+        files = self._active_python_files(project_id)
+        self.connection.execute("DELETE FROM symbols WHERE project_id = ?", (project_id,))
+        return self._insert_files(project_id, root, files)
+
+    def index_files(
+        self, project_id: str, root: Path, files: list[sqlite3.Row] | list[dict[str, object]]
+    ) -> dict[str, int]:
+        """只为给定文件重建符号（增量路径）。
+
+        Symbol ID 是确定性生成的（file_id + 限定名 + 种类 + 起始行），因此
+        行号没变的符号会得到同一个 ID，指向它的关系不会失效。
+        """
+
+        if not files:
+            return {"files": 0, "symbols": 0, "failed_files": 0}
+        file_ids = [str(file["file_id"]) for file in files]
+        placeholders = ",".join("?" for _ in file_ids)
+        # 先断开自引用父子关系，避免删除父符号时触发外键约束。
+        self.connection.execute(
+            f"UPDATE symbols SET parent_symbol_id = NULL WHERE file_id IN ({placeholders})",
+            file_ids,
+        )
+        self.connection.execute(
+            f"DELETE FROM symbols WHERE file_id IN ({placeholders})", file_ids
+        )
+        return self._insert_files(project_id, root, files)
+
+    def _active_python_files(self, project_id: str) -> list[sqlite3.Row]:
+        return self.connection.execute(
+            "SELECT file_id, current_path, file_name FROM files WHERE project_id = ? "
             "AND status = 'active' AND language = 'python' ORDER BY current_path",
             (project_id,),
         ).fetchall()
-        self.connection.execute("DELETE FROM symbols WHERE project_id = ?", (project_id,))
+
+    def _insert_files(self, project_id: str, root: Path, files) -> dict[str, int]:
         inserted = 0
         failed = 0
         for file in files:

@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>工作区控制台</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <noscript>
+    <div class="notice error" style="margin:16px;">此控制台需要启用 JavaScript 才能运行。请在浏览器设置中开启后重新加载页面。</div>
+  </noscript>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot" aria-hidden="true"></span>
+      <span>工作区控制台</span>
+      <small>确定性的本地索引与上下文入口</small>
+    </div>
+    <div class="spacer"></div>
+    <div class="active-project">
+      <label for="activeProjectSelect">当前项目</label>
+      <select id="activeProjectSelect" aria-label="选择当前项目">
+        <option value="">未选择项目</option>
+      </select>
+      <button type="button" class="btn small ghost" data-action="refresh-active-project" title="刷新当前项目状态">刷新</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <nav aria-label="主导航">
+        <button type="button" class="nav-item active" data-page="projects"><span class="ico" aria-hidden="true"></span>项目</button>
+        <button type="button" class="nav-item" data-page="code"><span class="ico" aria-hidden="true"></span>代码浏览</button>
+        <button type="button" class="nav-item" data-page="semantic"><span class="ico" aria-hidden="true"></span>语义</button>
+        <button type="button" class="nav-item" data-page="uml"><span class="ico" aria-hidden="true"></span>UML 图谱</button>
+        <button type="button" class="nav-item" data-page="context"><span class="ico" aria-hidden="true"></span>上下文构建</button>
+        <button type="button" class="nav-item" data-page="system"><span class="ico" aria-hidden="true"></span>系统</button>
+        <button type="button" class="nav-item" data-page="experiments"><span class="ico" aria-hidden="true"></span>实验</button>
+      </nav>
+      <div class="card tight" style="margin-top:16px;">
+        <div class="small muted">只读边界</div>
+        <div class="tiny muted" style="margin-top:4px;">界面只通过 <span class="mono">/api/console</span> 与 <span class="mono">/api/system</span> 访问索引，不直接读取 SQLite 或项目文件。</div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <div id="globalNotice" class="notice error" style="display:none;" role="alert" aria-live="polite"></div>
+
+      <!-- 项目 -->
+      <section id="page-projects" class="page active" aria-labelledby="projectsTitle">
+        <div class="page-head">
+          <div class="titles">
+            <h2 id="projectsTitle">项目</h2>
+            <div class="desc">注册工作区项目，执行文件扫描与代码索引，并选择当前项目供其余页面使用。</div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn" data-action="reload-projects">刷新项目列表</button>
+            <span id="projectsUpdatedAt" class="tiny muted"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>注册项目</h3>
+          <details class="write-panel">
+  <summary>展开写操作：注册项目</summary>
+<form id="projectForm" class="form-grid" autocomplete="off">
+            <div class="field">
+              <label for="projectName">项目名称<span class="req">*</span></label>
+              <input id="projectName" name="name" type="text" required maxlength="120" placeholder="例如：兴趣追踪器" />
+            </div>
+            <div class="field">
+              <label for="projectRoot">项目根路径<span class="req">*</span></label>
+              <input id="projectRoot" name="root_path" type="text" required placeholder="例如：PROJECTS/interest_tracker" />
+            </div>
+            <div class="full btn-row">
+              <button type="submit" class="btn primary">注册项目</button>
+              <span class="small muted" style="align-self:center;">根路径应为工作区内的本地目录。</span>
+            </div>
+          </form>
+</details>
+        </div>
+
+        <div class="card">
+          <h3>项目列表 <span class="badge" id="projectsCountBadge">0 个</span></h3>
+          <div id="projectsArea">
+            <div class="loading"><span class="spinner" aria-hidden="true"></span>正在加载项目</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 代码浏览 -->
+      <section id="page-code" class="page" aria-labelledby="codeTitle">
+        <div class="page-head">
+          <div class="titles">
+            <h2 id="codeTitle">代码浏览</h2>
+            <div class="desc">在确定索引上执行搜索，浏览文件、符号与关系。所有读取都经过上下文网关。</div>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="代码浏览子页">
+          <button type="button" class="tab active" role="tab" data-code-tab="search">搜索</button>
+          <button type="button" class="tab" role="tab" data-code-tab="files">文件</button>
+          <button type="button" class="tab" role="tab" data-code-tab="symbols">符号</button>
+          <button type="button" class="tab" role="tab" data-code-tab="relations">关系</button>
+        </div>
+
+        <div id="code-search" class="tab-panel active" role="tabpanel">
+          <div class="card">
+            <h3>搜索索引</h3>
+            <form id="searchForm" class="toolbar" autocomplete="off">
+              <div class="field grow">
+                <label for="searchQuery">查询内容<span class="req">*</span></label>
+                <input id="searchQuery" name="query" type="search" required placeholder="例如：register_project" />
+              </div>
+              <div class="field">
+                <label for="searchMode">搜索模式</label>
+                <select id="searchMode" name="mode">
+                  <option value="text">正文</option>
+                  <option value="name">名称</option>
+                  <option value="path">路径</option>
+                  <option value="metadata">元数据</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="searchLimit">返回数量</label>
+                <input id="searchLimit" name="limit" type="number" min="1" max="100" value="20" />
+              </div>
+              <button type="submit" class="btn primary">搜索</button>
+            </form>
+          </div>
+          <div class="card">
+            <h3>搜索结果</h3>
+            <div id="searchResultsArea"><div class="empty"><strong>尚未搜索</strong>输入查询内容并点击「搜索」。</div></div>
+          </div>
+        </div>
+
+        <div id="code-files" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <h3>文件列表</h3>
+            <div class="filter-row">
+              <div class="field grow">
+                <label for="fileFilter">按路径过滤</label>
+                <input id="fileFilter" type="search" placeholder="输入路径关键字进行本地过滤" />
+              </div>
+              <button type="button" class="btn" data-action="reload-files">刷新文件</button>
+              <button type="button" class="btn ghost" data-action="toggle-deleted-files">显示已删除文件</button>
+            </div>
+            <div id="filesArea"><div class="empty"><strong>尚未加载文件</strong>点击「刷新文件」加载当前项目的文件列表。</div></div>
+          </div>
+        </div>
+
+        <div id="code-symbols" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <h3>符号列表</h3>
+            <form id="symbolForm" class="toolbar" autocomplete="off">
+              <div class="field grow">
+                <label for="symbolQuery">符号名称或限定名</label>
+                <input id="symbolQuery" name="query" type="search" placeholder="留空表示加载全部符号" />
+              </div>
+              <div class="field">
+                <label for="symbolLimit">返回数量</label>
+                <input id="symbolLimit" name="limit" type="number" min="1" max="100" value="50" />
+              </div>
+              <button type="submit" class="btn primary">加载符号</button>
+            </form>
+          </div>
+          <div class="card">
+            <h3>符号结果</h3>
+            <div id="symbolsArea"><div class="empty"><strong>尚未加载符号</strong>输入名称后点击「加载符号」。</div></div>
+          </div>
+        </div>
+
+        <div id="code-relations" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <h3>关系视图</h3>
+            <p class="hint">输入对象 ID（文件或符号），查看其导入、调用、测试与包含关系。</p>
+            <form id="relationForm" class="toolbar" autocomplete="off">
+              <div class="field grow">
+                <label for="relationObjectId">对象 ID<span class="req">*</span></label>
+                <input id="relationObjectId" name="object_id" type="text" required list="relationObjectList" placeholder="例如：F-000001 或 S-000001" />
+                <datalist id="relationObjectList"></datalist>
+              </div>
+              <div class="field">
+                <label for="relationQuickSelect">从已加载对象中选择</label>
+                <select id="relationQuickSelect">
+                  <option value="">请选择对象</option>
+                </select>
+              </div>
+              <button type="submit" class="btn primary">查询关系</button>
+            </form>
+          </div>
+          <div class="card">
+            <h3>关系结果</h3>
+            <div id="relationsArea"><div class="empty"><strong>尚未查询关系</strong>输入对象 ID 后点击「查询关系」。</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 语义 -->
+      <section id="page-semantic" class="page" aria-labelledby="semanticTitle">
+        <div class="page-head">
+          <div class="titles">
+            <h2 id="semanticTitle">语义</h2>
+            <div class="desc">管理问题、目标、模块、标签与注释，查看语义链与漂移审查。</div>
+          </div>
+        </div>
+
+        <div class="card" id="moduleProposalCard">
+          <h3>模块边界建议 <span class="badge info" id="moduleProposalBadge">只读分析</span></h3>
+          <p class="hint">根据代码关系图、文件规模与目录亲和关系，给出可人工复核的模块切分建议。结果不会自动写入语义层，也不会修改代码。</p>
+          <div class="btn-row" style="margin-bottom:10px;">
+            <button type="button" class="btn primary" data-action="load-module-proposals">生成模块建议</button>
+          </div>
+          <div id="moduleProposalsArea"><div class="empty"><strong>尚未生成建议</strong>点击「生成模块建议」后查看候选模块、内聚度、耦合度和边界理由。</div></div>
+        </div>
+
+        <div class="card" id="driftCard">
+          <h3>语义漂移 <span class="badge warn" id="driftBadge">需要审查 0 项</span></h3>
+          <div class="hint" style="margin-bottom:8px;">当实现的实际含义偏离声明含义时，系统将其标记为「需要审查」，由人工确认，不自动裁决。</div>
+          <div id="driftArea"><div class="empty"><strong>尚未加载漂移记录</strong>点击「刷新漂移」加载。</div></div>
+          <div class="btn-row" style="margin-top:10px;">
+            <button type="button" class="btn" data-action="reload-drift">刷新漂移</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>语义搜索</h3>
+          <form id="semanticSearchForm" class="toolbar" autocomplete="off">
+            <div class="field grow">
+              <label for="semanticSearchQuery">查询语义对象<span class="req">*</span></label>
+              <input id="semanticSearchQuery" name="query" type="search" required placeholder="例如：上下文成本" />
+            </div>
+            <div class="field">
+              <label for="semanticSearchLimit">返回数量</label>
+              <input id="semanticSearchLimit" name="limit" type="number" min="1" max="100" value="20" />
+            </div>
+            <button type="submit" class="btn primary">语义搜索</button>
+          </form>
+          <div id="semanticSearchArea" style="margin-top:12px;"><div class="empty"><strong>尚未搜索</strong>输入关键字后点击「语义搜索」。</div></div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="语义子页">
+          <button type="button" class="tab active" role="tab" data-semantic-tab="problem">问题</button>
+          <button type="button" class="tab" role="tab" data-semantic-tab="goal">目标</button>
+          <button type="button" class="tab" role="tab" data-semantic-tab="module">模块</button>
+          <button type="button" class="tab" role="tab" data-semantic-tab="tag">标签</button>
+          <button type="button" class="tab" role="tab" data-semantic-tab="annotation">注释</button>
+        </div>
+
+        <div id="semantic-problem" class="tab-panel active" role="tabpanel">
+          <div class="split">
+            <div class="card">
+              <h3>问题列表</h3>
+              <div class="btn-row" style="margin-bottom:10px;">
+                <button type="button" class="btn" data-action="reload-semantic" data-semantic-type="problem">刷新问题</button>
+              </div>
+              <div id="problemListArea"><div class="empty"><strong>尚未加载问题</strong>点击「刷新问题」。</div></div>
+            </div>
+            <div class="card">
+              <h3>创建问题</h3>
+              <p class="hint">数学问题只能由人工定义，创建入口属于受信任管理操作。</p>
+              <details class="write-panel">
+  <summary>展开写操作：创建问题</summary>
+<form id="problemForm" class="form-grid" autocomplete="off">
+                <div class="field full">
+                  <label for="problemTitle">标题<span class="req">*</span></label>
+                  <input id="problemTitle" name="title" type="text" required placeholder="例如：上下文成本最小化" />
+                </div>
+                <div class="field full">
+                  <label for="problemDefinition">定义<span class="req">*</span></label>
+                  <textarea id="problemDefinition" name="definition" required placeholder="用自然语言描述问题定义"></textarea>
+                </div>
+                <div class="field full">
+                  <label for="problemFormalization">形式化定义</label>
+                  <textarea id="problemFormalization" name="formalization" placeholder="可选的数学形式化描述"></textarea>
+                </div>
+                <div class="field full">
+                  <label for="problemConstraints">约束</label>
+                  <textarea id="problemConstraints" name="constraints" placeholder="可选的问题约束"></textarea>
+                </div>
+                <div class="full btn-row">
+                  <button type="submit" class="btn primary">创建问题</button>
+                </div>
+              </form>
+</details>
+            </div>
+          </div>
+        </div>
+
+        <div id="semantic-goal" class="tab-panel" role="tabpanel">
+          <div class="split">
+            <div class="card">
+              <h3>目标列表</h3>
+              <div class="btn-row" style="margin-bottom:10px;">
+                <button type="button" class="btn" data-action="reload-semantic" data-semantic-type="goal">刷新目标</button>
+              </div>
+              <div id="goalListArea"><div class="empty"><strong>尚未加载目标</strong>点击「刷新目标」。</div></div>
+            </div>
+            <div class="card">
+              <h3>创建目标</h3>
+              <details class="write-panel">
+  <summary>展开写操作：创建目标</summary>
+<form id="goalForm" class="form-grid" autocomplete="off">
+                <div class="field full">
+                  <label for="goalTitle">标题<span class="req">*</span></label>
+                  <input id="goalTitle" name="title" type="text" required placeholder="例如：低成本定位上下文" />
+                </div>
+                <div class="field full">
+                  <label for="goalDescription">描述<span class="req">*</span></label>
+                  <textarea id="goalDescription" name="description" required placeholder="说明目标要达成的结果"></textarea>
+                </div>
+                <div class="field">
+                  <label for="goalProvenance">来源</label>
+                  <select id="goalProvenance" name="provenance">
+                    <option value="AI">AI</option>
+                    <option value="Human">人工</option>
+                    <option value="System">系统</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="goalActor">操作者</label>
+                  <input id="goalActor" name="actor" type="text" value="AI" />
+                </div>
+                <div class="full btn-row">
+                  <button type="submit" class="btn primary">创建目标</button>
+                </div>
+              </form>
+</details>
+            </div>
+          </div>
+        </div>
+
+        <div id="semantic-module" class="tab-panel" role="tabpanel">
+          <div class="split">
+            <div class="card">
+              <h3>模块列表</h3>
+              <div class="btn-row" style="margin-bottom:10px;">
+                <button type="button" class="btn" data-action="reload-semantic" data-semantic-type="module">刷新模块</button>
+              </div>
+              <div id="moduleListArea"><div class="empty"><strong>尚未加载模块</strong>点击「刷新模块」。</div></div>
+            </div>
+            <div class="card">
+              <h3>创建模块</h3>
+              <details class="write-panel">
+  <summary>展开写操作：创建模块</summary>
+<form id="moduleForm" class="form-grid" autocomplete="off">
+                <div class="field">
+                  <label for="moduleName">模块名称<span class="req">*</span></label>
+                  <input id="moduleName" name="name" type="text" required placeholder="例如：Index" />
+                </div>
+                <div class="field">
+                  <label for="moduleGoalId">主要目标 ID<span class="req">*</span></label>
+                  <input id="moduleGoalId" name="primary_goal_id" type="text" required list="goalIdList" placeholder="例如：G-000001" />
+                  <datalist id="goalIdList"></datalist>
+                </div>
+                <div class="field full">
+                  <label for="moduleFunction">模块职责<span class="req">*</span></label>
+                  <textarea id="moduleFunction" name="function" required placeholder="描述模块承担的功能"></textarea>
+                </div>
+                <div class="field full">
+                  <label for="moduleRationale">依据<span class="req">*</span></label>
+                  <input id="moduleRationale" name="rationale" type="text" required placeholder="为什么需要该模块" />
+                </div>
+                <div class="field">
+                  <label for="moduleTrigger">触发条件<span class="req">*</span></label>
+                  <input id="moduleTrigger" name="trigger" type="text" required placeholder="何时需要该模块" />
+                </div>
+                <div class="field">
+                  <label for="moduleGap">缺口<span class="req">*</span></label>
+                  <input id="moduleGap" name="gap" type="text" required placeholder="当前缺少什么" />
+                </div>
+                <div class="field full">
+                  <label for="moduleResponse">响应<span class="req">*</span></label>
+                  <input id="moduleResponse" name="response" type="text" required placeholder="该模块如何填补缺口" />
+                </div>
+                <div class="field">
+                  <label for="moduleProvenance">来源</label>
+                  <select id="moduleProvenance" name="provenance">
+                    <option value="AI">AI</option>
+                    <option value="Human">人工</option>
+                    <option value="System">系统</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="moduleActor">操作者</label>
+                  <input id="moduleActor" name="actor" type="text" value="AI" />
+                </div>
+                <div class="full btn-row">
+                  <button type="submit" class="btn primary">创建模块</button>
+                </div>
+              </form>
+</details>
+            </div>
+          </div>
+        </div>
+
+        <div id="semantic-tag" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <h3>标签</h3>
+            <form id="tagLoadForm" class="toolbar" autocomplete="off">
+              <div class="field">
+                <label for="tagObjectType">对象类型</label>
+                <select id="tagObjectType" name="object_type">
+                  <option value="problem">问题</option>
+                  <option value="goal">目标</option>
+                  <option value="module">模块</option>
+                  <option value="implementation">实现</option>
+                </select>
+              </div>
+              <div class="field grow">
+                <label for="tagObjectId">对象 ID</label>
+                <input id="tagObjectId" name="object_id" type="text" list="semanticObjectIdList" placeholder="例如：M-000001" />
+                <datalist id="semanticObjectIdList"></datalist>
+              </div>
+              <button type="submit" class="btn">加载标签</button>
+            </form>
+            <div id="tagListArea" style="margin-top:12px;"><div class="empty"><strong>尚未加载标签</strong>选择对象类型与对象 ID 后点击「加载标签」。</div></div>
+          </div>
+          <div class="card">
+            <h3>新增标签</h3>
+            <details class="write-panel">
+  <summary>展开写操作：新增标签</summary>
+<form id="tagForm" class="form-grid" autocomplete="off">
+              <div class="field">
+                <label for="newTagObjectType">对象类型<span class="req">*</span></label>
+                <select id="newTagObjectType" name="object_type" required>
+                  <option value="problem">问题</option>
+                  <option value="goal">目标</option>
+                  <option value="module">模块</option>
+                  <option value="implementation">实现</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="newTagObjectId">对象 ID<span class="req">*</span></label>
+                <input id="newTagObjectId" name="object_id" type="text" required placeholder="例如：M-000001" />
+              </div>
+              <div class="field">
+                <label for="newTagValue">标签<span class="req">*</span></label>
+                <input id="newTagValue" name="tag" type="text" required placeholder="例如：索引" />
+              </div>
+              <div class="field">
+                <label for="newTagProvenance">来源</label>
+                <select id="newTagProvenance" name="provenance">
+                  <option value="AI">AI</option>
+                  <option value="Human">人工</option>
+                  <option value="System">系统</option>
+                </select>
+              </div>
+              <div class="field full">
+                <label for="newTagRationale">依据<span class="req">*</span></label>
+                <input id="newTagRationale" name="rationale" type="text" required placeholder="添加该标签的理由" />
+              </div>
+              <div class="field">
+                <label for="newTagActor">操作者</label>
+                <input id="newTagActor" name="actor" type="text" value="AI" />
+              </div>
+              <div class="field" style="justify-content:flex-end;">
+                <button type="submit" class="btn primary">新增标签</button>
+              </div>
+            </form>
+</details>
+          </div>
+        </div>
+
+        <div id="semantic-annotation" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <h3>注释</h3>
+            <form id="annotationLoadForm" class="toolbar" autocomplete="off">
+              <div class="field">
+                <label for="annotationObjectType">对象类型</label>
+                <select id="annotationObjectType" name="object_type">
+                  <option value="problem">问题</option>
+                  <option value="goal">目标</option>
+                  <option value="module">模块</option>
+                  <option value="implementation">实现</option>
+                </select>
+              </div>
+              <div class="field grow">
+                <label for="annotationObjectId">对象 ID</label>
+                <input id="annotationObjectId" name="object_id" type="text" list="semanticObjectIdList" placeholder="例如：M-000001" />
+              </div>
+              <button type="submit" class="btn">加载注释</button>
+            </form>
+            <div id="annotationListArea" style="margin-top:12px;"><div class="empty"><strong>尚未加载注释</strong>选择对象类型与对象 ID 后点击「加载注释」。</div></div>
+          </div>
+          <div class="card">
+            <h3>新增注释</h3>
+            <details class="write-panel">
+  <summary>展开写操作：新增注释</summary>
+<form id="annotationForm" class="form-grid" autocomplete="off">
+              <div class="field">
+                <label for="newAnnotationObjectType">对象类型<span class="req">*</span></label>
+                <select id="newAnnotationObjectType" name="object_type" required>
+                  <option value="problem">问题</option>
+                  <option value="goal">目标</option>
+                  <option value="module">模块</option>
+                  <option value="implementation">实现</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="newAnnotationObjectId">对象 ID<span class="req">*</span></label>
+                <input id="newAnnotationObjectId" name="object_id" type="text" required placeholder="例如：M-000001" />
+              </div>
+              <div class="field full">
+                <label for="newAnnotationMeaning">含义<span class="req">*</span></label>
+                <textarea id="newAnnotationMeaning" name="meaning" required placeholder="该对象的语义含义"></textarea>
+              </div>
+              <div class="field full">
+                <label for="newAnnotationRationale">依据<span class="req">*</span></label>
+                <input id="newAnnotationRationale" name="rationale" type="text" required placeholder="得出结论的依据" />
+              </div>
+              <div class="field full">
+                <label for="newAnnotationEngineeringProblem">工程问题</label>
+                <input id="newAnnotationEngineeringProblem" name="engineering_problem" type="text" placeholder="模块注释必填：工程问题" />
+              </div>
+              <div class="field full">
+                <label for="newAnnotationEngineeringGoal">工程目标</label>
+                <input id="newAnnotationEngineeringGoal" name="engineering_goal" type="text" placeholder="模块注释必填：工程目标" />
+              </div>
+              <div class="field full">
+                <label for="newAnnotationMathProblem">数学问题</label>
+                <input id="newAnnotationMathProblem" name="mathematical_problem" type="text" placeholder="模块注释必填：数学问题" />
+              </div>
+              <div class="field">
+                <label for="newAnnotationTrigger">触发条件<span class="req">*</span></label>
+                <input id="newAnnotationTrigger" name="trigger" type="text" required placeholder="触发该语义的条件" />
+              </div>
+              <div class="field">
+                <label for="newAnnotationGap">缺口<span class="req">*</span></label>
+                <input id="newAnnotationGap" name="gap" type="text" required placeholder="当前存在的缺口" />
+              </div>
+              <div class="field full">
+                <label for="newAnnotationResponse">响应<span class="req">*</span></label>
+                <input id="newAnnotationResponse" name="response" type="text" required placeholder="针对缺口的响应" />
+              </div>
+              <div class="field">
+                <label for="newAnnotationProvenance">来源</label>
+                <select id="newAnnotationProvenance" name="provenance">
+                  <option value="AI">AI</option>
+                  <option value="Human">人工</option>
+                  <option value="System">系统</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="newAnnotationActor">操作者</label>
+                <input id="newAnnotationActor" name="actor" type="text" value="AI" />
+              </div>
+              <div class="field full tiny muted">模块注释还需要填写工程问题、工程目标与数学问题；这些字段在保存时会按需校验。</div>
+              <div class="full btn-row">
+                <button type="submit" class="btn primary">新增注释</button>
+              </div>
+            </form>
+</details>
+          </div>
+        </div>
+      </section>
+
+      <!-- 上下文构建 -->
+      <section id="page-uml" class="page" aria-labelledby="umlTitle">
+        <div class="page-head">
+          <div class="titles">
+            <h2 id="umlTitle">项目 UML 图谱</h2>
+            <div class="desc">把当前项目翻译成中文结构图：语义追溯、模块组件、文件依赖。重点标注目的与真实路径，适合从集合和图的角度理解项目。</div>
+          </div>
+          <div class="btn-row">
+            <div class="field">
+              <label for="umlMaxNodes">每图节点上限</label>
+              <select id="umlMaxNodes"><option value="12">12</option><option value="18" selected>18</option><option value="24">24</option><option value="36">36</option></select>
+            </div>
+            <button type="button" class="btn primary" data-action="load-project-uml">生成 / 刷新 UML</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>读图说明</h3>
+          <p class="hint">项目看成图 G=(V,E)：圆角框是节点 V，箭头是关系 E。节点 degree 表示连接数；P→G→M→I 解释为什么存在，模块组件图解释由谁承担，文件依赖图解释物理上谁依赖谁。</p>
+          <div id="umlProjectSummary"><div class="empty"><strong>尚未生成 UML</strong>选择当前项目后点击「生成 / 刷新 UML」。</div></div>
+        </div>
+        <div id="umlDiagramsArea"></div>
+      </section>
+
+      <section id="page-context" class="page" aria-labelledby="contextTitle">
+        <div class="page-head">
+          <div class="titles">
+            <h2 id="contextTitle">上下文构建</h2>
+            <div class="desc">根据任务描述，从当前项目确定性地选取最小充分上下文，并生成原始上下文包。</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>构建参数</h3>
+          <form id="contextForm" class="form-grid" autocomplete="off">
+            <div class="field">
+              <label for="contextProject">项目<span class="req">*</span></label>
+              <select id="contextProject" name="project_id" required>
+                <option value="">请选择项目</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="contextMaxItems">最大文件数</label>
+              <input id="contextMaxItems" name="max_items" type="number" min="1" max="100" value="8" />
+            </div>
+            <div class="field full">
+              <label for="contextTask">任务描述<span class="req">*</span></label>
+              <textarea id="contextTask" name="task" required placeholder="例如：实现项目注册与扫描状态展示"></textarea>
+            </div>
+            <div class="full btn-row">
+              <button type="submit" class="btn primary">构建上下文</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="contextResultArea"><div class="empty"><strong>尚未构建上下文</strong>填写任务描述后点击「构建上下文」。</div></div>
+      </section>
+
+      <!-- 系统 -->
+      <section id="page-system" class="page" aria-labelledby="systemTitle">
+        <div class="page-head">
+          <div class="titles">
+            <h2 id="systemTitle">系统</h2>
+            <div class="desc">查看系统概览、健康检查、审计日志与工作区状态。</div>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="系统子页">
+          <button type="button" class="tab active" role="tab" data-system-tab="overview">概览</button>
+          <button type="button" class="tab" role="tab" data-system-tab="health">系统健康</button>
+          <button type="button" class="tab" role="tab" data-system-tab="audit">审计日志</button>
+          <button type="button" class="tab" role="tab" data-system-tab="runtime">运行日志</button>
+          <button type="button" class="tab" role="tab" data-system-tab="status">状态</button>
+        </div>
+
+        <div id="system-overview" class="tab-panel active" role="tabpanel">
+          <div class="card">
+            <h3>系统概览</h3>
+            <div class="btn-row" style="margin-bottom:10px;">
+              <button type="button" class="btn" data-action="reload-system" data-system-part="overview">刷新概览</button>
+            </div>
+            <div id="overviewArea"><div class="empty"><strong>尚未加载概览</strong>点击「刷新概览」。</div></div>
+          </div>
+        </div>
+
+        <div id="system-health" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <h3>系统健康</h3>
+            <div class="btn-row" style="margin-bottom:10px;">
+              <button type="button" class="btn" data-action="reload-system" data-system-part="health">刷新健康检查</button>
+            </div>
+            <div id="healthArea"><div class="empty"><strong>尚未加载健康检查</strong>点击「刷新健康检查」。</div></div>
+          </div>
+        </div>
+
+        <div id="system-audit" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <h3>审计日志</h3>
+            <form id="auditForm" class="toolbar" autocomplete="off">
+              <div class="field">
+                <label for="auditLimit">返回数量</label>
+                <input id="auditLimit" name="limit" type="number" min="1" max="500" value="50" />
+              </div>
+              <button type="submit" class="btn primary">加载审计日志</button>
+            </form>
+            <div id="auditArea" style="margin-top:12px;"><div class="empty"><strong>尚未加载审计日志</strong>点击「加载审计日志」。</div></div>
+          </div>
+        </div>
+
+        <div id="system-runtime" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <h3>运行日志</h3>
+            <p class="hint">结构化 JSONL 日志：启动、HTTP 请求、Gateway、Kernel 命令、模块建议与错误。默认写入 LOGS/runtime/application.jsonl。</p>
+            <form id="runtimeLogForm" class="toolbar" autocomplete="off">
+              <div class="field">
+                <label for="runtimeLogLimit">返回数量</label>
+                <input id="runtimeLogLimit" name="limit" type="number" min="1" max="1000" value="100" />
+              </div>
+              <div class="field">
+                <label for="runtimeLogLevel">级别</label>
+                <select id="runtimeLogLevel" name="level">
+                  <option value="">全部</option>
+                  <option value="DEBUG">DEBUG</option>
+                  <option value="INFO">INFO</option>
+                  <option value="WARNING">WARNING</option>
+                  <option value="ERROR">ERROR</option>
+                </select>
+              </div>
+              <div class="field grow">
+                <label for="runtimeLogComponent">组件</label>
+                <input id="runtimeLogComponent" name="component" type="text" placeholder="例如：http / kernel / gateway / module_planner / server" />
+              </div>
+              <button type="submit" class="btn primary">加载运行日志</button>
+            </form>
+            <div id="runtimeLogArea" style="margin-top:12px;"><div class="empty"><strong>尚未加载运行日志</strong>点击「加载运行日志」。</div></div>
+          </div>
+        </div>
+
+        <div id="system-status" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <h3>工作区状态</h3>
+            <div class="btn-row" style="margin-bottom:10px;">
+              <button type="button" class="btn" data-action="reload-system" data-system-part="status">刷新状态</button>
+            </div>
+            <div id="statusArea"><div class="empty"><strong>尚未加载状态</strong>点击「刷新状态」。</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 实验 -->
+      <section id="page-experiments" class="page" aria-labelledby="experimentsTitle">
+        <div class="page-head">
+          <div class="titles">
+            <h2 id="experimentsTitle">实验</h2>
+            <div class="desc">在同一 Task Prompt、同一 Model、同一 Git Commit、同一运行环境下，只改变 Workspace 是否可用，测量 Agent 完成软件工程任务的成本，并分析 Workspace 的机制影响。</div>
+          </div>
+          <div class="active-project">
+            <label for="activeExperimentSelect">当前实验</label>
+            <select id="activeExperimentSelect" aria-label="选择当前实验">
+              <option value="">未选择实验</option>
+            </select>
+            <button type="button" class="btn small ghost" data-action="reload-experiments">刷新</button>
+          </div>
+        </div>
+
+        <div class="notice warn" id="experimentFixtureNotice">
+          <strong>实验夹具提醒：</strong>本仓库没有 LLM Provider。内置 <span class="mono">reference-replay-agent</span> 是确定性参考夹具，用于验证
+          Run → Trace → Cache → Analyze → GUI 全链路；它产生的数字不是真实 LLM 实验结论。真实实验请通过运行参数里的 <span class="mono">agent_command</span> 接入真实 Agent。
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="实验子页">
+          <button type="button" class="tab active" role="tab" data-experiment-tab="list">实验列表</button>
+          <button type="button" class="tab" role="tab" data-experiment-tab="run">运行实验</button>
+          <button type="button" class="tab" role="tab" data-experiment-tab="overview">对照概览</button>
+          <button type="button" class="tab" role="tab" data-experiment-tab="tasks">任务对照</button>
+          <button type="button" class="tab" role="tab" data-experiment-tab="run-detail">Run 轨迹</button>
+          <button type="button" class="tab" role="tab" data-experiment-tab="analysis">机制分析</button>
+        </div>
+
+        <!-- 1. 实验列表 -->
+        <div id="experiment-list" class="tab-panel active" role="tabpanel">
+          <div class="card">
+            <h3>新建实验</h3>
+            <p class="hint">Experiment 保存实验条件：模型、模型参数、仓库、Git Commit、Task 集合、Workspace 条件与重复次数，保证实验可以完整复现。</p>
+            <details class="write-panel">
+              <summary>展开写操作：新建实验</summary>
+              <form id="experimentForm" class="form-grid" autocomplete="off">
+                <div class="field">
+                  <label for="experimentName">实验名称<span class="req">*</span></label>
+                  <input id="experimentName" name="name" type="text" required placeholder="例如：Workspace 是否降低 Token 成本" />
+                </div>
+                <div class="field">
+                  <label for="experimentRepository">目标仓库<span class="req">*</span></label>
+                  <input id="experimentRepository" name="repository" type="text" required placeholder="相对于工作区，例如 PROJECTS/experiment_target" />
+                </div>
+                <div class="field full">
+                  <label for="experimentDescription">描述</label>
+                  <input id="experimentDescription" name="description" type="text" placeholder="这次实验要验证什么" />
+                </div>
+                <div class="field">
+                  <label for="experimentModel">Model</label>
+                  <input id="experimentModel" name="model" type="text" value="reference-replay-agent" />
+                </div>
+                <div class="field">
+                  <label for="experimentCommit">Git Commit（可留空）</label>
+                  <input id="experimentCommit" name="git_commit" type="text" placeholder="钉住代码版本；留空则运行前解析" />
+                </div>
+                <div class="field">
+                  <label for="experimentRepeat">Repeat Count</label>
+                  <input id="experimentRepeat" name="repeat_count" type="number" min="1" max="50" value="3" />
+                </div>
+                <div class="field">
+                  <label for="experimentSeed">Seed</label>
+                  <input id="experimentSeed" name="seed" type="number" value="20260101" />
+                </div>
+                <div class="full btn-row">
+                  <button type="submit" class="btn primary">创建实验</button>
+                  <span class="small muted" style="align-self:center;">创建后进入「运行实验」添加固定 Task Card。</span>
+                </div>
+              </form>
+            </details>
+          </div>
+
+          <div class="card">
+            <h3>实验列表 <span class="badge" id="experimentsCountBadge">0 个</span></h3>
+            <div id="experimentsArea">
+              <div class="loading"><span class="spinner" aria-hidden="true"></span>正在加载实验</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Debug Cache 与正式工程状态分离</h3>
+            <div id="experimentCacheArea"><div class="empty"><strong>尚未加载</strong>点击「刷新」查看 Debug Cache 位置与计数。</div></div>
+          </div>
+        </div>
+
+        <!-- 2. 运行实验 -->
+        <div id="experiment-run" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <h3>实验条件控制器与运行参数</h3>
+            <p class="hint">Workspace ON / OFF 由实验运行器控制工具与 API 权限，<strong>不修改 Task Prompt</strong>。Baseline 与 Workspace 共享完全相同的 Prompt、仓库与运行环境。</p>
+            <div class="form-grid">
+              <div class="field">
+                <label>Workspace 模式<span class="req">*</span></label>
+                <div class="segmented" id="workspaceModeGroup" role="group" aria-label="Workspace 模式">
+                  <button type="button" class="seg" data-action="set-workspace-mode" data-mode="off">OFF 关闭</button>
+                  <button type="button" class="seg" data-action="set-workspace-mode" data-mode="on">ON 开启</button>
+                  <button type="button" class="seg active" data-action="set-workspace-mode" data-mode="both">BOTH 对照</button>
+                </div>
+                <span class="tiny muted" id="workspaceModeHint"></span>
+              </div>
+              <div class="field">
+                <label>Debug 模式<span class="req">*</span></label>
+                <div class="segmented" id="debugModeGroup" role="group" aria-label="Debug 模式">
+                  <button type="button" class="seg active" data-action="set-debug-mode" data-mode="on">Debug ON</button>
+                  <button type="button" class="seg" data-action="set-debug-mode" data-mode="off">Debug OFF</button>
+                </div>
+                <span class="tiny muted">实验模式默认 ON；正式运行默认 OFF（关闭后不保存详细 Trace，Workspace 仍正常运行）。</span>
+              </div>
+              <div class="field">
+                <label for="runRepeat">Repeat Count</label>
+                <input id="runRepeat" type="number" min="1" max="50" value="3" />
+              </div>
+              <div class="field">
+                <label for="runSeed">Seed</label>
+                <input id="runSeed" type="number" value="20260101" />
+              </div>
+              <div class="field">
+                <label for="runMaxSteps">Max Steps</label>
+                <input id="runMaxSteps" type="number" min="1" max="500" value="40" />
+              </div>
+              <div class="field">
+                <label for="runAgentCommand">真实 Agent 命令（可选，空格分隔）</label>
+                <input id="runAgentCommand" type="text" placeholder="留空则使用内置确定性参考 Agent" />
+              </div>
+            </div>
+            <div class="btn-row" style="margin-top:12px;">
+              <button type="button" class="btn primary" data-action="run-experiment">Run Experiment</button>
+              <span class="small muted" id="runExperimentHint"></span>
+            </div>
+            <div id="runExperimentResult" style="margin-top:12px;"></div>
+          </div>
+
+          <div class="card">
+            <h3>固定 Task Card</h3>
+            <p class="hint">Prompt 只描述「要完成什么 / 验收 / 约束」，不告诉 Agent 如何使用 Workspace、读哪些文件或采用什么实现方案。</p>
+            <div id="taskCardsArea"><div class="empty"><strong>尚未选择实验</strong>请先在上方选择当前实验。</div></div>
+            <details class="write-panel">
+              <summary>展开写操作：新建 Task Card</summary>
+              <form id="taskCardForm" class="form-grid" autocomplete="off">
+                <div class="field">
+                  <label for="taskTitle">标题<span class="req">*</span></label>
+                  <input id="taskTitle" name="title" type="text" required placeholder="例如：修复批量折扣不生效" />
+                </div>
+                <div class="field">
+                  <label for="taskCategory">分类 / 难度</label>
+                  <div class="btn-row">
+                    <input id="taskCategory" name="category" type="text" value="bugfix" />
+                    <input id="taskDifficulty" name="difficulty" type="text" value="medium" />
+                  </div>
+                </div>
+                <div class="field full">
+                  <label for="taskPrompt">Task Prompt（实验发送给 Agent 的原文）<span class="req">*</span></label>
+                  <textarea id="taskPrompt" name="prompt" required placeholder="任务：&#10;...&#10;&#10;验收：&#10;...&#10;&#10;约束：&#10;..."></textarea>
+                </div>
+                <div class="field full">
+                  <label for="taskAcceptance">验收条件</label>
+                  <textarea id="taskAcceptance" name="acceptance_criteria" placeholder="例如：python -m unittest discover -s tests 全部通过"></textarea>
+                </div>
+                <div class="field full">
+                  <label for="taskReferencePlan">参考 Agent 计划（实验夹具，不是 Prompt 的一部分）</label>
+                  <textarea id="taskReferencePlan" name="reference_plan" placeholder='{"steps":[{"tool":"list_files","args":{"pattern":"**/*.py"}}]}'></textarea>
+                  <span class="tiny muted">只有内置 reference-replay-agent 使用该字段；真实 Agent 忽略它，也不会收到它。</span>
+                </div>
+                <div class="full btn-row">
+                  <button type="submit" class="btn primary">创建 Task Card</button>
+                </div>
+              </form>
+            </details>
+          </div>
+        </div>
+
+        <!-- 3. 对照概览 -->
+        <div id="experiment-overview" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <h3>第一层盲测结论</h3>
+            <div id="verdictArea"><div class="empty"><strong>尚无分析</strong>先运行实验，或点击「重新分析」。</div></div>
+          </div>
+
+          <div class="card">
+            <h3>Baseline / Workspace 对照</h3>
+            <p class="hint">差值 = Workspace − Baseline；相对变化 = 差值 / Baseline；置信区间为配对差值的 Bootstrap 区间。成功率单独处理，不与成本混在一起解读。</p>
+            <div class="toolbar" style="margin-bottom:10px;">
+              <div class="field">
+                <label for="analyzerResamples">Resamples</label>
+                <input id="analyzerResamples" type="number" min="100" max="100000" value="10000" />
+              </div>
+              <div class="field">
+                <label for="analyzerConfidence">Confidence</label>
+                <input id="analyzerConfidence" type="number" min="0.5" max="0.99" step="0.01" value="0.95" />
+              </div>
+              <div class="field">
+                <label for="analyzerStatistic">统计量</label>
+                <select id="analyzerStatistic">
+                  <option value="mean">均值（mean）</option>
+                  <option value="median">中位数（median）</option>
+                </select>
+              </div>
+              <button type="button" class="btn" data-action="analyze-experiment">重新分析</button>
+            </div>
+            <div id="overviewMetricsArea"><div class="empty"><strong>尚无指标</strong>完成一次 BOTH 对照实验后即可看到结果。</div></div>
+          </div>
+
+          <div class="card">
+            <h3>派生指标（每个成功任务）</h3>
+            <div id="derivedMetricsArea"><div class="empty"><strong>尚无派生指标</strong></div></div>
+          </div>
+
+          <div class="card">
+            <h3>受控变量校验</h3>
+            <p class="hint">Baseline 与 Workspace 必须使用同一 Task Prompt、同一 Model、同一 Model Parameters、同一 Git Commit、同一环境。</p>
+            <div id="reproducibilityArea"><div class="empty"><strong>尚未校验</strong></div></div>
+            <div class="btn-row" style="margin-top:10px;">
+              <button type="button" class="btn" data-action="reload-reproducibility">重新校验</button>
+              <button type="button" class="btn" data-action="export-experiment">导出实验数据</button>
+              <button type="button" class="btn danger" data-action="delete-experiment">删除实验数据</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. 任务对照 -->
+        <div id="experiment-tasks" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <h3>Task Comparison</h3>
+            <div id="taskComparisonArea"><div class="empty"><strong>尚无任务对照</strong>运行一次 BOTH 实验后自动生成配对结果。</div></div>
+          </div>
+          <div class="card">
+            <h3>Task 详情</h3>
+            <div id="taskDetailArea"><div class="empty"><strong>尚未选择 Task</strong>在上方表格中点击一行。</div></div>
+            <div id="taskTraceCompareArea" style="margin-top:12px;"></div>
+          </div>
+        </div>
+
+        <!-- 5. Run 轨迹 -->
+        <div id="experiment-run-detail" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <h3>Run 列表</h3>
+            <div id="runListArea"><div class="empty"><strong>尚无 Run</strong>运行一次实验后即可查看。</div></div>
+          </div>
+          <div class="card">
+            <h3>完整 Timeline</h3>
+            <div class="hint" style="margin-bottom:8px;">Debugger 只记录事实：RunStarted / ContextRequested / ContextReturned / ToolCall / FileRead / FileChanged / Command / Test / Error / RunFinished。展开每一行可以看到原始 payload。</div>
+            <div id="runTimelineArea"><div class="empty"><strong>尚未选择 Run</strong>在上方列表中选择一个 Run。</div></div>
+          </div>
+        </div>
+
+        <!-- 6. 机制分析 -->
+        <div id="experiment-analysis" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <h3>第二层：Workspace 机制分析</h3>
+            <p class="hint">机制分析只在第一层发现差异之后进行，用于解释行为变化；它不主张因果关系，也不得与盲测结论混为一谈。</p>
+            <div id="mechanismArea"><div class="empty"><strong>尚无机制分析</strong>先运行一次 BOTH 对照实验。</div></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 对象详情 -->
+  <div class="modal-mask" id="objectModal" role="dialog" aria-modal="true" aria-labelledby="objectModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="objectModalTitle">对象详情</h3>
+        <button type="button" class="btn small ghost" data-action="close-modal" data-modal="objectModal">关闭</button>
+      </div>
+      <div class="modal-body" id="objectModalBody"></div>
+    </div>
+  </div>
+
+  <!-- 语义详情 -->
+  <div class="modal-mask" id="semanticModal" role="dialog" aria-modal="true" aria-labelledby="semanticModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="semanticModalTitle">语义详情</h3>
+        <button type="button" class="btn small ghost" data-action="close-modal" data-modal="semanticModal">关闭</button>
+      </div>
+      <div class="modal-body" id="semanticModalBody"></div>
+    </div>
+  </div>
+
+  <!-- UML 节点详情 -->
+  <div class="modal-mask" id="umlNodeModal" role="dialog" aria-modal="true" aria-labelledby="umlNodeModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="umlNodeModalTitle">UML 节点详情</h3>
+        <button type="button" class="btn small ghost" data-action="close-modal" data-modal="umlNodeModal">关闭</button>
+      </div>
+      <div class="modal-body" id="umlNodeModalBody"></div>
+    </div>
+  </div>
+
+  <!-- 编辑弹窗 -->
+  <div class="modal-mask" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal small">
+      <div class="modal-head">
+        <h3 id="editModalTitle">编辑</h3>
+        <button type="button" class="btn small ghost" data-action="close-modal" data-modal="editModal">关闭</button>
+      </div>
+      <div class="modal-body" id="editModalBody"></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay" aria-live="polite">
+    <div class="box">
+      <div class="loading"><span class="spinner" aria-hidden="true"></span><span id="overlayText">正在加载</span></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
