@@ -1,0 +1,224 @@
+{
+  "steps": 147,
+  "tool_calls": 150,
+  "by_tool": {
+    "pwsh": 73,
+    "edit": 66,
+    "grep": 5,
+    "read": 3,
+    "glob": 2,
+    "write": 1
+  },
+  "workspace": {
+    "calls": 56,
+    "read_calls": 49,
+    "write_calls": 7,
+    "by_endpoint": {
+      "request": 35,
+      "command": 7,
+      "impact": 4,
+      "context": 3,
+      "events": 3,
+      "uml": 2,
+      "capabilities": 1,
+      "module-proposals": 1
+    },
+    "projects": [
+      "P-000005"
+    ],
+    "ports": [
+      "8802"
+    ],
+    "first_step": 3,
+    "first_edit_step": 39,
+    "consulted_before_first_edit": true,
+    "usage": [
+      [
+        3,
+        "capabilities"
+      ],
+      [
+        4,
+        "context"
+      ],
+      [
+        5,
+        "request"
+      ],
+      [
+        6,
+        "uml"
+      ],
+      [
+        7,
+        "uml"
+      ],
+      [
+        9,
+        "impact"
+      ],
+      [
+        10,
+        "request"
+      ],
+      [
+        12,
+        "request"
+      ],
+      [
+        13,
+        "request"
+      ],
+      [
+        14,
+        "request"
+      ],
+      [
+        15,
+        "request"
+      ],
+      [
+        16,
+        "request"
+      ],
+      [
+        17,
+        "request"
+      ],
+      [
+        18,
+        "request"
+      ],
+      [
+        19,
+        "request"
+      ],
+      [
+        20,
+        "request"
+      ],
+      [
+        21,
+        "request"
+      ],
+      [
+        23,
+        "request"
+      ],
+      [
+        24,
+        "request"
+      ],
+      [
+        25,
+        "request"
+      ],
+      [
+        26,
+        "request"
+      ],
+      [
+        27,
+        "request"
+      ],
+      [
+        28,
+        "request"
+      ],
+      [
+        29,
+        "request"
+      ],
+      [
+        30,
+        "request"
+      ],
+      [
+        31,
+        "request"
+      ],
+      [
+        32,
+        "request"
+      ],
+      [
+        33,
+        "request"
+      ],
+      [
+        35,
+        "request"
+      ],
+      [
+        36,
+        "request"
+      ],
+      [
+        38,
+        "request"
+      ],
+      [
+        96,
+        "request"
+      ],
+      [
+        99,
+        "request"
+      ],
+      [
+        101,
+        "request"
+      ],
+      [
+        104,
+        "request"
+      ],
+      [
+        106,
+        "request"
+      ],
+      [
+        121,
+        "context"
+      ],
+      [
+        122,
+        "request"
+      ],
+      [
+        123,
+        "request"
+      ],
+      [
+        124,
+        "request"
+      ]
+    ]
+  },
+  "decisions": {
+    "reasoning_blocks": 147,
+    "reasoning_filled": 95,
+    "reasoning_coverage": 0.646,
+    "reasoning_chars": 95960,
+    "todo_snapshots": 0,
+    "final_todos": []
+  },
+  "reading": {
+    "read_calls": 3,
+    "grep_calls": 5,
+    "glob_calls": 2,
+    "unique_files": 3,
+    "window_reads": 0,
+    "window_lines": 0,
+    "read_chars": 20287,
+    "est_lines": 507,
+    "repeat_reads": 0
+  },
+  "run": "run-12-on-steer",
+  "arm": "on",
+  "session": "0ca62943",
+  "flags": {
+    "off_arm_leak": false
+  },
+  "verdict": "used_workspace"
+}
