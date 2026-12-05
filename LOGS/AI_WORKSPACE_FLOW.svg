@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1710" height="956" viewBox="0 0 1710 956" font-family="Microsoft YaHei, Segoe UI, PingFang SC, sans-serif">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c8ba1"/></marker></defs>
+<rect width="100%" height="100%" fill="#0f141b"/>
+<text x="30" y="34" fill="#e6edf7" font-size="20" font-weight="600">AI 与 Workspace 当前流程（★ 本轮新增/改动，◇ 尚未实现）</text>
+<text x="30" y="46" fill="#7c8ba1" font-size="13">触发</text>
+<text x="370" y="46" fill="#7c8ba1" font-size="13">Agent</text>
+<text x="710" y="46" fill="#7c8ba1" font-size="13">Workspace</text>
+<text x="1050" y="46" fill="#7c8ba1" font-size="13">人类</text>
+<text x="1390" y="46" fill="#7c8ba1" font-size="13">实验闭环</text>
+<path d="M 280 238 L 325.0 238 L 325.0 108 L 370 108" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M 495 156 L 495.0 156 L 495.0 190 L 495 190" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M 495 286 L 495.0 286 L 495.0 320 L 495 320" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<text x="499.0" y="299.0" fill="#9aa7ba" font-size="11">路径 + 行号</text>
+<path d="M 495 416 L 495.0 416 L 495.0 450 L 495 450" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<text x="499.0" y="429.0" fill="#9aa7ba" font-size="11">按需再取</text>
+<path d="M 495 546 L 495.0 546 L 495.0 580 L 495 580" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M 495 676 L 495.0 676 L 495.0 710 L 495 710" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M 620 238 L 665.0 238 L 665.0 108 L 710 108" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<text x="669.0" y="169.0" fill="#9aa7ba" font-size="11">HTTP</text>
+<path d="M 620 368 L 665.0 368 L 665.0 238 L 710 238" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<text x="669.0" y="299.0" fill="#9aa7ba" font-size="11">HTTP</text>
+<path d="M 835 156 L 835.0 156 L 835.0 190 L 835 190" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M 835 286 L 835.0 286 L 835.0 320 L 835 320" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M 620 628 L 665.0 628 L 665.0 628 L 710 628" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<text x="669.0" y="624.0" fill="#9aa7ba" font-size="11">命令</text>
+<path d="M 835 676 L 835.0 676 L 835.0 450 L 835 450" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M 960 498 L 1005.0 498 L 1005.0 238 L 1050 238" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<text x="1009.0" y="364.0" fill="#9aa7ba" font-size="11">只读</text>
+<path d="M 1175 286 L 1175.0 286 L 1175.0 320 L 1175 320" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M 620 758 L 1005.0 758 L 1005.0 108 L 1390 108" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<text x="1009.0" y="429.0" fill="#9aa7ba" font-size="11">产物</text>
+<path d="M 1515 156 L 1515.0 156 L 1515.0 190 L 1515 190" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M 1515 286 L 1515.0 286 L 1515.0 320 L 1515 320" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M 1515 416 L 1515.0 416 L 1515.0 450 L 1515 450" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M 1515 546 L 1515.0 546 L 1515.0 580 L 1515 580" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M 1515 676 L 1515.0 676 L 1515.0 710 L 1515 710" fill="none" stroke="#7c8ba1" stroke-width="1.4" marker-end="url(#arrow)"/>
+<rect x="30" y="190" width="250" height="96" rx="10" fill="#151a23" stroke="#2c3644" stroke-width="1.4"/>
+<text x="44" y="214" fill="#e6edf7" font-size="13" font-weight="600">任务卡 / 运行说明</text>
+<text x="44" y="232" fill="#9aa7ba" font-size="13" font-weight="400">（固定 Prompt）</text>
+<rect x="370" y="60" width="250" height="96" rx="10" fill="#151a23" stroke="#2c3644" stroke-width="1.4"/>
+<text x="384" y="84" fill="#e6edf7" font-size="13" font-weight="600">1. 读运行说明</text>
+<text x="384" y="102" fill="#9aa7ba" font-size="13" font-weight="400">（1 步）</text>
+<rect x="370" y="190" width="250" height="96" rx="10" fill="#16233a" stroke="#5aa9ff" stroke-width="1.4"/>
+<text x="384" y="214" fill="#e6edf7" font-size="13" font-weight="600">2. POST /api/agent/map</text>
+<text x="384" y="232" fill="#9aa7ba" font-size="13" font-weight="400">一次定位：文件 + 符号行号</text>
+<text x="384" y="250" fill="#9aa7ba" font-size="13" font-weight="400">≤3KB，1 步</text>
+<text x="598" y="212" fill="#5aa9ff" font-size="14">★</text>
+<rect x="370" y="320" width="250" height="96" rx="10" fill="#16233a" stroke="#5aa9ff" stroke-width="1.4"/>
+<text x="384" y="344" fill="#e6edf7" font-size="13" font-weight="600">3. 读正文</text>
+<text x="384" y="362" fill="#9aa7ba" font-size="13" font-weight="400">本地整文件读（保完整性）</text>
+<text x="384" y="380" fill="#9aa7ba" font-size="13" font-weight="400">或 op=read 的 windows/targets</text>
+<text x="598" y="342" fill="#5aa9ff" font-size="14">★</text>
+<rect x="370" y="450" width="250" height="96" rx="10" fill="#151a23" stroke="#2c3644" stroke-width="1.4"/>
+<text x="384" y="474" fill="#e6edf7" font-size="13" font-weight="600">4. 编辑 + 跑测试</text>
+<text x="384" y="492" fill="#9aa7ba" font-size="13" font-weight="400">（循环，直到全绿）</text>
+<rect x="370" y="580" width="250" height="96" rx="10" fill="#151a23" stroke="#2c3644" stroke-width="1.4"/>
+<text x="384" y="604" fill="#e6edf7" font-size="13" font-weight="600">5. 同步</text>
+<text x="384" y="622" fill="#9aa7ba" font-size="13" font-weight="400">批量登记 + 语义写回</text>
+<text x="384" y="640" fill="#9aa7ba" font-size="13" font-weight="400">+ derive_module_relations</text>
+<rect x="370" y="710" width="250" height="96" rx="10" fill="#151a23" stroke="#2c3644" stroke-width="1.4"/>
+<text x="384" y="734" fill="#e6edf7" font-size="13" font-weight="600">6. events 自查 + 提交</text>
+<rect x="710" y="60" width="250" height="96" rx="10" fill="#16233a" stroke="#5aa9ff" stroke-width="1.4"/>
+<text x="724" y="84" fill="#e6edf7" font-size="13" font-weight="600">端点整形层</text>
+<text x="724" y="102" fill="#9aa7ba" font-size="13" font-weight="400">context/impact/uml/events/map</text>
+<text x="724" y="120" fill="#9aa7ba" font-size="13" font-weight="400">实测 259,930 → 16,210 字符</text>
+<text x="938" y="82" fill="#5aa9ff" font-size="14">★</text>
+<rect x="710" y="190" width="250" height="96" rx="10" fill="#151a23" stroke="#2c3644" stroke-width="1.4"/>
+<text x="724" y="214" fill="#e6edf7" font-size="13" font-weight="600">Gateway</text>
+<text x="724" y="232" fill="#9aa7ba" font-size="13" font-weight="400">预算 / 审计 / 敏感路径 / 项目隔离</text>
+<rect x="710" y="320" width="250" height="96" rx="10" fill="#151a23" stroke="#2c3644" stroke-width="1.4"/>
+<text x="724" y="344" fill="#e6edf7" font-size="13" font-weight="600">Index</text>
+<text x="724" y="362" fill="#9aa7ba" font-size="13" font-weight="400">文件 / 符号 / 关系 / 增量刷新</text>
+<rect x="710" y="450" width="250" height="96" rx="10" fill="#151a23" stroke="#2c3644" stroke-width="1.4"/>
+<text x="724" y="474" fill="#e6edf7" font-size="13" font-weight="600">Semantic（append-only）</text>
+<text x="724" y="492" fill="#9aa7ba" font-size="13" font-weight="400">P → G → M → I + 关系 + 历史</text>
+<rect x="710" y="580" width="250" height="96" rx="10" fill="#151a23" stroke="#2c3644" stroke-width="1.4"/>
+<text x="724" y="604" fill="#e6edf7" font-size="13" font-weight="600">Kernel</text>
+<text x="724" y="622" fill="#9aa7ba" font-size="13" font-weight="400">命令 / 所有权 / 事件 / impact</text>
+<rect x="1050" y="190" width="250" height="96" rx="10" fill="#16233a" stroke="#5aa9ff" stroke-width="1.4"/>
+<text x="1064" y="214" fill="#e6edf7" font-size="13" font-weight="600">PGMI 协作页 #/pgmi</text>
+<text x="1064" y="232" fill="#9aa7ba" font-size="13" font-weight="400">归属 / 证据 / 待审漂移</text>
+<text x="1278" y="212" fill="#5aa9ff" font-size="14">★</text>
+<rect x="1050" y="320" width="250" height="96" rx="10" fill="#1a1f2b" stroke="#8a6d3b" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="1064" y="344" fill="#e6edf7" font-size="13" font-weight="600">人类确认 / 打回</text>
+<text x="1064" y="362" fill="#9aa7ba" font-size="13" font-weight="400">（页面按钮：待做）</text>
+<text x="1278" y="342" fill="#8a6d3b" font-size="14">◇</text>
+<rect x="1390" y="60" width="250" height="96" rx="10" fill="#151a23" stroke="#2c3644" stroke-width="1.4"/>
+<text x="1404" y="84" fill="#e6edf7" font-size="13" font-weight="600">运行（独立副本）</text>
+<rect x="1390" y="190" width="250" height="96" rx="10" fill="#151a23" stroke="#2c3644" stroke-width="1.4"/>
+<text x="1404" y="214" fill="#e6edf7" font-size="13" font-weight="600">measure.py</text>
+<text x="1404" y="232" fill="#9aa7ba" font-size="13" font-weight="400">token / 时间 / 成本</text>
+<rect x="1390" y="320" width="250" height="96" rx="10" fill="#16233a" stroke="#5aa9ff" stroke-width="1.4"/>
+<text x="1404" y="344" fill="#e6edf7" font-size="13" font-weight="600">e1_trace.py</text>
+<text x="1404" y="362" fill="#9aa7ba" font-size="13" font-weight="400">决策过程 + 读取量</text>
+<text x="1618" y="342" fill="#5aa9ff" font-size="14">★</text>
+<rect x="1390" y="450" width="250" height="96" rx="10" fill="#151a23" stroke="#2c3644" stroke-width="1.4"/>
+<text x="1404" y="474" fill="#e6edf7" font-size="13" font-weight="600">grade_fix.py</text>
+<text x="1404" y="492" fill="#9aa7ba" font-size="13" font-weight="400">14 项功能探针</text>
+<rect x="1390" y="580" width="250" height="96" rx="10" fill="#16233a" stroke="#5aa9ff" stroke-width="1.4"/>
+<text x="1404" y="604" fill="#e6edf7" font-size="13" font-weight="600">runs.jsonl 台账</text>
+<text x="1404" y="622" fill="#9aa7ba" font-size="13" font-weight="400">run_seq 单调 + 校验</text>
+<text x="1618" y="602" fill="#5aa9ff" font-size="14">★</text>
+<rect x="1390" y="710" width="250" height="96" rx="10" fill="#16233a" stroke="#5aa9ff" stroke-width="1.4"/>
+<text x="1404" y="734" fill="#e6edf7" font-size="13" font-weight="600">stats_e1.py</text>
+<text x="1404" y="752" fill="#9aa7ba" font-size="13" font-weight="400">配对 Bootstrap</text>
+<text x="1618" y="732" fill="#5aa9ff" font-size="14">★</text>
+<text x="30" y="930" fill="#7c8ba1" font-size="12">方形 = 已有能力；蓝框 ★ = 本轮新增/改动；虚线 ◇ = 尚未实现。每一条跨列连线都是一次模型往返（一步 = 重发整段前缀）。</text>
+</svg>
