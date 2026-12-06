@@ -719,3 +719,23 @@ p, li { max-width: 88ch; }
   .guide-grid { grid-template-columns: 1fr; }
   .summary-note { display: none; }
 }
+
+/* 分步指南 */
+.guide-step-no { color: var(--muted-2); font-size: 12.5px; letter-spacing: 0.04em; }
+.guide-step h3 { font-size: 19px; margin: 6px 0 10px; }
+.guide-step p { margin: 8px 0; }
+.guide-tip {
+  background: #f2f7ff; border-left: 3px solid var(--accent);
+  padding: 8px 10px; border-radius: 0 8px 8px 0; color: var(--muted); font-size: 13px;
+}
+.guide-nav { display: flex; align-items: center; gap: 10px; margin-top: 18px; }
+.guide-progress { margin-left: auto; color: var(--muted-2); font-size: 12.5px; }
+
+/* PGMI 树形视图 */
+.tree-node { border: 1px solid var(--line); border-radius: 10px; background: #fbfcfe; margin: 8px 0; padding: 2px 12px; }
+.tree-node > summary { cursor: pointer; padding: 8px 0; }
+.tree-node .tree-node { background: #fff; margin-left: 16px; }
+.tree-problem {
+  background: var(--accent-soft); border: 1px solid #d7e5fd;
+  border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;
+}
