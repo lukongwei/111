@@ -1,0 +1,128 @@
+[
+  {
+    "arm": "run-21-read-gateway",
+    "pytest_exit": 0,
+    "collected": [
+      "204 tests collected in 0.04s"
+    ],
+    "renew_command": "renew",
+    "renew_column": "renewals",
+    "steps": [
+      {
+        "name": "借书成功",
+        "ok": true,
+        "detail": "exit=0"
+      },
+      {
+        "name": "库里存在续借次数字段",
+        "ok": true,
+        "detail": "column=renewals"
+      },
+      {
+        "name": "存在续借命令",
+        "ok": true,
+        "detail": "`renew 1` exit=0"
+      },
+      {
+        "name": "续借顺延一个借期（BASIC 14 天）",
+        "ok": true,
+        "detail": "due 2026-12-20T13:48:01 → 2027-01-03T13:48:01（+14 天）"
+      },
+      {
+        "name": "续借次数 +1",
+        "ok": true,
+        "detail": "0 → 1"
+      },
+      {
+        "name": "第 2 次续借仍可成功",
+        "ok": true,
+        "detail": "exit=0"
+      },
+      {
+        "name": "第 3 次续借被拒绝",
+        "ok": true,
+        "detail": "exit=2"
+      },
+      {
+        "name": "次数停在 2",
+        "ok": true,
+        "detail": "value=2"
+      },
+      {
+        "name": "导出导入保留续借次数",
+        "ok": true,
+        "detail": "export=0 import=0 2 → 2"
+      },
+      {
+        "name": "逾期记录不能续借",
+        "ok": true,
+        "detail": "exit=2"
+      },
+      {
+        "name": "已归还记录不能续借",
+        "ok": true,
+        "detail": "exit=2"
+      },
+      {
+        "name": "查询能过滤可续借",
+        "ok": true,
+        "detail": "loans --renewable all exit=0"
+      },
+      {
+        "name": "统计输出包含续借信息",
+        "ok": true,
+        "detail": "图书种类：1    会员数：2    借阅记录：2 | 当前在借：1    当前逾期：0 | 罚金合计：¥30.00（当前在借逾期 ¥0.00 + 已结清 ¥30.00） | 会员等级分布：basic=1，plus=1，staff=0 | 续借次数分布：0 次=1，1 次=0，2 次=1 | 续借率"
+      },
+      {
+        "name": "没有 TODO / 占位实现",
+        "ok": true,
+        "detail": "无"
+      }
+    ],
+    "passed": "14/14",
+    "notes": [],
+    "diff": [
+      "README.md                              |  22 +++++--",
+      " app/cli.py                             |  31 ++++++++-",
+      " app/domain/entities.py                 |  11 ++++",
+      " app/domain/rules.py                    |  54 +++++++++++++++-",
+      " app/import_export/json_io.py           |   8 ++-",
+      " app/repositories/library_repository.py |  26 ++++++--",
+      " app/services/lending_service.py        |  46 ++++++++++++--",
+      " app/services/query_service.py          |   3 +",
+      " app/statistics/loan_statistics.py      |  26 +++++++-",
+      " app/storage/sqlite.py                  |  20 +++++-",
+      " docs/DATA_MODEL.md                     |  19 +++++-",
+      " tests/test_catalog_service.py          |  51 +++++++++++++++",
+      " tests/test_cli.py                      |  87 +++++++++++++++++++++++++",
+      " tests/test_json_io.py                  | 113 +++++++++++++++++++++++++++++++++",
+      " tests/test_lending_flow.py             |  92 +++++++++++++++++++++++++++",
+      " tests/test_query_service.py            |  34 ++++++++++",
+      " tests/test_rules.py                    |  80 ++++++++++++++++++++++-",
+      " tests/test_statistics.py               |  34 ++++++++++",
+      " 18 files changed, 730 insertions(+), 27 deletions(-)"
+    ],
+    "commits": [
+      "4e9ae1e feat: 支持续借（R8）并保持查询/统计/CLI/导入导出与文档一致",
+      "93dee52 feat: 从零实现 LibFlow 本地图书借阅管理系统"
+    ],
+    "workspace_sync": {
+      "applicable": true,
+      "project_id": "P-000008",
+      "changed_files": 18,
+      "index_fresh": 18,
+      "index_stale": [],
+      "index_missing": [],
+      "semantic_writes": {
+        "bind_implementation": 1,
+        "create_implementation": 1,
+        "create_relation": 1,
+        "declare_module": 1,
+        "record_file_change": 1,
+        "record_file_changes": 4,
+        "update_module": 13
+      },
+      "treatment_complete": true
+    }
+  }
+]

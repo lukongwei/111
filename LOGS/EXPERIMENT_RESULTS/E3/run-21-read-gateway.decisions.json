@@ -1,0 +1,172 @@
+{
+  "steps": 70,
+  "tool_calls": 72,
+  "by_tool": {
+    "pwsh": 70,
+    "read": 2
+  },
+  "workspace": {
+    "calls": 28,
+    "read_calls": 24,
+    "write_calls": 3,
+    "by_endpoint": {
+      "request": 12,
+      "events": 6,
+      "uml": 3,
+      "command": 3,
+      "capabilities": 1,
+      "map": 1,
+      "context": 1,
+      "impact": 1
+    },
+    "projects": [
+      "P-000008"
+    ],
+    "ports": [
+      "8802"
+    ],
+    "first_step": 3,
+    "first_edit_step": null,
+    "consulted_before_first_edit": null,
+    "usage": [
+      [
+        3,
+        "capabilities"
+      ],
+      [
+        4,
+        "map"
+      ],
+      [
+        14,
+        "events"
+      ],
+      [
+        15,
+        "context"
+      ],
+      [
+        16,
+        "request"
+      ],
+      [
+        17,
+        "request"
+      ],
+      [
+        18,
+        "request"
+      ],
+      [
+        19,
+        "request"
+      ],
+      [
+        20,
+        "uml"
+      ],
+      [
+        21,
+        "uml"
+      ],
+      [
+        22,
+        "uml"
+      ],
+      [
+        23,
+        "request"
+      ],
+      [
+        24,
+        "request"
+      ],
+      [
+        25,
+        "request"
+      ],
+      [
+        26,
+        "request"
+      ],
+      [
+        27,
+        "impact"
+      ],
+      [
+        29,
+        "events"
+      ],
+      [
+        30,
+        "request"
+      ],
+      [
+        33,
+        "request"
+      ],
+      [
+        51,
+        "request"
+      ],
+      [
+        52,
+        "request"
+      ],
+      [
+        56,
+        "command"
+      ],
+      [
+        57,
+        "events"
+      ],
+      [
+        58,
+        "events"
+      ],
+      [
+        59,
+        "command"
+      ],
+      [
+        64,
+        "events"
+      ],
+      [
+        66,
+        "command"
+      ],
+      [
+        67,
+        "events"
+      ]
+    ]
+  },
+  "decisions": {
+    "reasoning_blocks": 70,
+    "reasoning_filled": 64,
+    "reasoning_coverage": 0.914,
+    "reasoning_chars": 112372,
+    "todo_snapshots": 0,
+    "final_todos": []
+  },
+  "reading": {
+    "read_calls": 2,
+    "grep_calls": 0,
+    "glob_calls": 0,
+    "unique_files": 2,
+    "window_reads": 0,
+    "window_lines": 0,
+    "read_chars": 4356,
+    "est_lines": 108,
+    "repeat_reads": 0
+  },
+  "run": "run-21-read-gateway",
+  "arm": "on",
+  "session": "b36d958d",
+  "flags": {
+    "off_arm_leak": false
+  },
+  "verdict": "used_workspace"
+}
