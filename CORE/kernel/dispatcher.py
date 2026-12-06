@@ -1020,6 +1020,10 @@ class CommandDispatcher:
         normalized: list[str] = []
         for raw in paths:
             value = str(raw).replace("\\", "/")
+            # 平台无关的绝对路径判定：``C:/x`` 在 POSIX 上、``/etc/x`` 在 Windows 上
+            # 都容易被当成相对路径，统一拒绝。
+            if value.startswith("/") or (len(value) > 1 and value[1] == ":"):
+                raise ValueError("path must be a safe project-relative path")
             parts = [part for part in value.split("/") if part not in ("", ".")]
             if not parts or ".." in parts:
                 raise ValueError("path must be a safe project-relative path")

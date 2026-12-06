@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
+import re
 import sqlite3
 from typing import Iterable, Sequence
 import uuid
@@ -450,8 +451,12 @@ class IndexService:
             if not isinstance(raw, str) or not raw.strip():
                 raise ValueError("相对路径不能为空")
             candidate = Path(raw.replace("\\", "/"))
-            # Windows 上 ``/etc/passwd`` 这种「有根无盘符」的路径 is_absolute() 为 False，
-            # 因此必须连 anchor 一起检查，否则会被当成项目内相对路径。
+            # 平台无关的绝对路径检查：
+            # 1. POSIX 上 ``C:/...`` 是"带冒号的相对路径"，is_absolute() 为 False；
+            # 2. Windows 上 ``/etc/passwd`` 有 anchor 但无盘符。
+            # 两条都按"非法项目相对路径"处理，避免同一份测试在 CI 与本地行为不同。
+            if re.match(r"^[A-Za-z]:", raw.replace("\\", "/")):
+                raise ValueError(f"非法项目相对路径: {raw}")
             if candidate.is_absolute() or candidate.anchor or ".." in candidate.parts:
                 raise ValueError(f"非法项目相对路径: {raw}")
             value = candidate.as_posix()
