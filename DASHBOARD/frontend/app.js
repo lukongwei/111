@@ -326,6 +326,8 @@ const state = {
   currentUmlNode: null,
   currentUmlContext: null,
   currentUmlTask: null,
+  pgmiView: 'tree',
+  pgmiData: null,
   projects: [],
   files: [],
   symbols: [],
@@ -424,6 +426,59 @@ function markGuideSeen() {
 
 function guideSeen() {
   try { return Boolean(localStorage.getItem('workspaceConsole.guideSeen')); } catch (error) { return false; }
+}
+
+/* ---------- 分步使用指南 ---------- */
+const GUIDE_STEPS = [
+  {
+    title: '第 1 步：选一个项目',
+    html: `<p>右上角「当前项目」下拉框决定后面所有页面看的是哪个仓库。</p>
+      <p>选好之后回到「项目」页，先看顶部四个数字：<strong>项目 / 文件 / 符号 / 关系</strong>。它们告诉你这个仓库有多大、值得先看什么。</p>
+      <p class="guide-tip">提示：路径默认显示为「本机路径 ⋯」，鼠标悬停才展开完整路径。</p>`,
+  },
+  {
+    title: '第 2 步：看懂结构（三层）',
+    html: `<p><strong>代码浏览</strong>：按文件、符号、关系查具体实现。</p>
+      <p><strong>UML 图谱</strong>：先看 P→G→M→I 语义追溯，再看模块组件和文件依赖；点任意节点看它的目的与证据。</p>
+      <p><strong>PGMI 协作</strong>：把「问题 → 目标 → 模块 → 实现」摊开，并排显示归属（人 / AI / 系统）、代码证据和待审漂移。</p>
+      <p class="guide-tip">这三页是同一个事实的不同切面：代码事实 → 结构 → 意图。</p>`,
+  },
+  {
+    title: '第 3 步：问一个真实问题',
+    html: `<p>打开「上下文构建」，输入你真正想做的事（例如「给借阅增加续借」）。</p>
+      <p>系统会按确定性规则挑出最少的文件和符号，而不是把整个仓库塞给模型。生成的上下文可以复制给任意 Agent。</p>
+      <p class="guide-tip">读数是只读的；所有写操作都收在「写操作」折叠里。</p>`,
+  },
+  {
+    title: '第 4 步：做对照实验',
+    html: `<p>「实验」页跑 A/B 对照：同一任务、同一模型、同一提交，只改「有没有 Workspace」。</p>
+      <p>结果看三件事：<strong>成本</strong>（token 折算）、<strong>质量</strong>（独立探针）、<strong>机制</strong>（Agent 有没有真的先查后改）。</p>
+      <p>「系统」页可以查数据库、索引、审计和运行日志。</p>
+      <p class="guide-tip">首次使用建议按 1 → 2 → 3 走一遍，再去看实验结论。</p>`,
+  },
+];
+let guideStep = 0;
+
+function renderGuideStep() {
+  const body = $('#guideBody');
+  if (!body) return;
+  const total = GUIDE_STEPS.length;
+  const step = GUIDE_STEPS[guideStep];
+  body.innerHTML = `<div class="guide-step">
+      <div class="guide-step-no">第 ${guideStep + 1} / ${total} 步</div>
+      <h3>${esc(step.title)}</h3>
+      ${step.html}
+    </div>`;
+  $('#guideProgress').textContent = `${guideStep + 1} / ${total}`;
+  $('#guidePrev').disabled = guideStep === 0;
+  $('#guideNext').style.display = guideStep === total - 1 ? 'none' : '';
+  $('#guideFinish').style.display = guideStep === total - 1 ? '' : 'none';
+}
+
+function openGuide() {
+  guideStep = 0;
+  renderGuideStep();
+  openModal('guideModal');
 }
 
 /** 路径默认隐藏：只显示「本机路径」，完整值放 title。 */
@@ -1336,16 +1391,74 @@ function provenanceBadge(value) {
 }
 
 async function loadPgmi() {
+  if (!state.activeProjectId && state.projects.length) {
+    // 修复：首次进入 PGMI 时没有当前项目就直接空转；自动选第一个项目。
+    const first = state.projects[0].project_id;
+    state.activeProjectId = first;
+    try { localStorage.setItem('workspaceConsole.activeProject', first); } catch (error) { /* 忽略 */ }
+    const select = $('#activeProjectSelect');
+    if (select) select.value = first;
+  }
   if (!state.activeProjectId) {
     $('#pgmiTree').innerHTML = emptyHtml('没有当前项目', '请先在「项目」页把某个项目设为当前项目。');
     return;
   }
   const data = await withBusy('正在加载 PGMI', () => api(projectPath(state.activeProjectId, '/pgmi')));
+  state.pgmiData = data;
   renderPgmi(data);
 }
 
-function renderPgmi(data) {
-  const summary = data.summary || {};
+function renderPgmiTree(data) {
+  const tree = $('#pgmiTree');
+  const goals = data.goals || [];
+  const modules = data.modules || [];
+  const byGoal = new Map();
+  const orphans = [];
+  modules.forEach((module) => {
+    const ids = module.goal_ids || [];
+    if (!ids.length) orphans.push(module);
+    ids.forEach((gid) => {
+      if (!byGoal.has(gid)) byGoal.set(gid, []);
+      byGoal.get(gid).push(module);
+    });
+  });
+
+  const evidence = (module) => (module.implementations || []).map((item) => {
+    const drift = (item.drift || []).length
+      ? ` · <span class="badge warn">待审漂移 ${(item.drift || []).length}</span>` : '';
+    return `<div class="mono tiny">证据 ${esc(item.path || '(缺失)')} · ${esc(item.file_status || '')}${drift}</div>`;
+  }).join('');
+
+  const moduleNode = (module) => `<details class="tree-node module">
+      <summary><span class="badge info">模块</span> <strong>${esc(module.name || module.module_id)}</strong>
+        <span class="tiny muted">${esc(module.function || '')}</span></summary>
+      ${evidence(module) || '<div class="tiny warn">该模块没有绑定实现</div>'}
+      <div class="tiny muted">归属：${esc(module.owner || '未记录')} · 标签：${(module.tags || []).map(esc).join('、') || '无'}</div>
+    </details>`;
+
+  let html = data.problem
+    ? `<div class="tree-problem"><span class="badge ok">问题</span> <strong>${esc(data.problem.title || data.problem.problem_id)}</strong>
+        <span class="tiny muted">${esc(data.problem.description || '')}</span></div>`
+    : '';
+
+  html += goals.map((goal) => {
+    const mods = byGoal.get(goal.goal_id) || [];
+    return `<details class="tree-node goal" open>
+      <summary><span class="badge">目标</span> <strong>${esc(goal.title || goal.goal_id)}</strong>
+        <span class="tiny muted">${mods.length} 个模块</span></summary>
+      <div class="tiny muted" style="margin:4px 0 8px;">${esc(goal.description || '')}</div>
+      ${mods.map(moduleNode).join('') || '<div class="tiny warn">该目标还没有模块</div>'}
+    </details>`;
+  }).join('');
+
+  if (orphans.length) {
+    html += `<details class="tree-node orphan"><summary><span class="badge warn">未挂目标</span> ${orphans.length} 个模块</summary>
+      ${orphans.map(moduleNode).join('')}</details>`;
+  }
+  tree.innerHTML = html || emptyHtml('还没有语义对象', '先在「语义」页创建 Goal / Module。');
+}
+
+function renderPgmi(data) {  const summary = data.summary || {};
   const badge = $('#pgmiSummaryBadge');
   const pending = summary.pending_drift || 0;
   badge.textContent = pending ? `待审 ${pending}` : '已加载';
@@ -1369,6 +1482,8 @@ function renderPgmi(data) {
     tree.innerHTML = emptyHtml('还没有语义对象', '先在「语义」页创建 Goal / Module，或让 Agent 通过 Workspace 写入。');
     return;
   }
+
+  if (state.pgmiView === 'tree') { renderPgmiTree(data); return; }
 
   const problemHtml = data.problem
     ? `<div class="sem-item">
@@ -2518,8 +2633,12 @@ function bindDelegatedActions() {
     const action = trigger.dataset.action;
     if (action === 'close-modal') { closeModal(trigger.dataset.modal); return; }
     if (action === 'close-guide') { markGuideSeen(); closeModal('guideModal'); return; }
-    if (action === 'open-guide') { openModal('guideModal'); return; }
-    if (action === 'guide-start') { markGuideSeen(); closeModal('guideModal'); navigate('projects'); return; }
+    if (action === 'open-guide') { openGuide(); return; }
+    if (action === 'guide-prev') { if (guideStep > 0) guideStep -= 1; renderGuideStep(); return; }
+    if (action === 'guide-next') { if (guideStep < GUIDE_STEPS.length - 1) guideStep += 1; renderGuideStep(); return; }
+    if (action === 'guide-start' || action === 'guide-finish') {
+      markGuideSeen(); closeModal('guideModal'); navigate('projects'); return;
+    }
     if (action === 'set-active-project') { setActiveProject(trigger.dataset.id); return; }
     if (action === 'refresh-active-project') { refreshActiveProjectStatus(false).catch(handleError); return; }
     if (action === 'reload-projects') { reloadProjects().catch(handleError); return; }
@@ -2544,6 +2663,12 @@ function bindDelegatedActions() {
     if (action === 'reload-drift') { loadDrift().catch(handleError); return; }
     if (action === 'load-module-proposals') { loadModuleProposals().catch(handleError); return; }
     if (action === 'load-pgmi') { loadPgmi().catch(handleError); return; }
+    if (action === 'pgmi-view') {
+      state.pgmiView = trigger.dataset.view || 'tree';
+      $$('#pgmiViewToggle .seg').forEach((b) => b.classList.toggle('active', b.dataset.view === state.pgmiView));
+      if (state.pgmiData) renderPgmi(state.pgmiData);
+      return;
+    }
     if (action === 'load-project-uml') { loadProjectUml().catch(handleError); return; }
     if (action === 'uml-zoom-in') { zoomUml(trigger.dataset.id, 1.2); return; }
     if (action === 'uml-zoom-out') { zoomUml(trigger.dataset.id, 1 / 1.2); return; }
@@ -3673,7 +3798,7 @@ async function init() {
   navigate(valid.includes(parsed.page) ? parsed.page : 'projects', { sub: parsed.sub });
   // 首次访问自动打开使用指南；?noguide=1 用于截图/自动化跳过。
   const skipGuide = new URLSearchParams(window.location.search).has('noguide');
-  if (!skipGuide && !guideSeen()) openModal('guideModal');
+  if (!skipGuide && !guideSeen()) openGuide();
 }
 
 document.addEventListener('DOMContentLoaded', init);/* ---------- 项目 UML 图谱 ---------- */

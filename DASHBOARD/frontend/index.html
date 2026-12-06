@@ -567,6 +567,10 @@
           <div class="desc">人机共同查看同一份 Problem → Goal → Module → Implementation：归属（人类确认 / AI 提出 / 系统派生）、代码证据与待审漂移并排核对。</div>
         </div>
         <div class="btn-row">
+          <div class="segmented" id="pgmiViewToggle">
+            <button type="button" class="seg" data-action="pgmi-view" data-view="list">列表</button>
+            <button type="button" class="seg active" data-action="pgmi-view" data-view="tree">树形</button>
+          </div>
           <button type="button" class="btn primary" data-action="load-pgmi">加载 / 刷新</button>
         </div>
       </div>
@@ -993,44 +997,23 @@
         <button type="button" class="btn small ghost" data-action="close-guide">关闭</button>
       </div>
       <div class="modal-body">
-        <p class="guide-lead">
-          这个控制台只做一件事：让你在不碰文件系统的前提下，看清一个项目
-          <strong>为什么存在、由哪些模块承担、证据在哪、AI 改了什么</strong>。
-        </p>
-        <ol class="guide-steps">
-          <li><strong>先选项目</strong>：右上角「当前项目」。所有页面都围绕它工作，没选项目时其他页会提示先选。</li>
-          <li><strong>看结构</strong>：「代码浏览」查文件/符号/关系；「UML 图谱」看 P→G→M→I 与文件依赖；「PGMI 协作」并排看归属、代码证据与待审漂移。</li>
-          <li><strong>问问题</strong>：「上下文构建」输入任务描述，系统按确定性规则挑最小充分上下文。</li>
-          <li><strong>做实验</strong>：「实验」页跑 A/B 对照，看成本、质量与机制差异。</li>
-          <li><strong>查状态</strong>：「系统」页有数据库、索引、审计和运行日志。</li>
-        </ol>
-        <div class="guide-grid">
-          <div>
-            <h4>只读区 vs 写操作</h4>
-            <p>页面默认只展示读数。扫描、索引、写语义都收在「写操作」折叠里，展开才会出现，避免误触。</p>
-          </div>
-          <div>
-            <h4>路径默认隐藏</h4>
-            <p>项目路径、数据库路径只显示「本机路径」，鼠标悬停才看完整路径。排障时不用改设置。</p>
-          </div>
-          <div>
-            <h4>数字优先</h4>
-            <p>项目页顶部四个数字（项目 / 文件 / 符号 / 关系）先看总量，再看明细表。</p>
-          </div>
-        </div>
-        <p class="guide-dismiss">关闭后不再自动弹出；右上角「使用指南」可随时再看。</p>
-        <div class="btn-row" style="margin-top:14px;">
-          <button type="button" class="btn primary" data-action="guide-start">开始：去项目页</button>
+        <div id="guideBody"></div>
+        <div class="guide-nav">
+          <button type="button" class="btn" data-action="guide-prev" id="guidePrev">上一步</button>
+          <span class="guide-progress" id="guideProgress"></span>
+          <button type="button" class="btn primary" data-action="guide-next" id="guideNext">下一步</button>
+          <button type="button" class="btn primary" data-action="guide-finish" id="guideFinish">开始使用</button>
         </div>
       </div>
     </div>
   </div>
 
   <!-- 对象详情 -->
-  <div class="modal-mask" id="objectModal" role="dialog" aria-modal="true" aria-labelledby="objectModalTitle">    <div class="modal">
+  <div class="modal-mask" id="objectModal" role="dialog" aria-modal="true" aria-labelledby="objectModalTitle">
+    <div class="modal">
       <div class="modal-head">
         <h3 id="objectModalTitle">对象详情</h3>
-        <button type="button" class="btn small ghost" data-action="close-modal" data-modal="objectModal">关闭</button>
+        <button type="button" class="btn small ghost" data-action="close-modal" data-modal="objectModal">← 返回</button>
       </div>
       <div class="modal-body" id="objectModalBody"></div>
     </div>
@@ -1041,7 +1024,7 @@
     <div class="modal">
       <div class="modal-head">
         <h3 id="semanticModalTitle">语义详情</h3>
-        <button type="button" class="btn small ghost" data-action="close-modal" data-modal="semanticModal">关闭</button>
+        <button type="button" class="btn small ghost" data-action="close-modal" data-modal="semanticModal">← 返回</button>
       </div>
       <div class="modal-body" id="semanticModalBody"></div>
     </div>
@@ -1052,7 +1035,7 @@
     <div class="modal">
       <div class="modal-head">
         <h3 id="umlNodeModalTitle">UML 节点详情</h3>
-        <button type="button" class="btn small ghost" data-action="close-modal" data-modal="umlNodeModal">关闭</button>
+        <button type="button" class="btn small ghost" data-action="close-modal" data-modal="umlNodeModal">← 返回</button>
       </div>
       <div class="modal-body" id="umlNodeModalBody"></div>
     </div>
