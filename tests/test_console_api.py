@@ -378,7 +378,7 @@ class ConsoleApiTests(unittest.TestCase):
 
         data = self.ok("GET", f"/api/console/projects/{project_id}/uml?max_nodes=12")
         self.assertEqual(data["project"]["project_id"], project_id)
-        self.assertEqual(len(data["diagrams"]), 3)
+        self.assertEqual(len(data["diagrams"]), 4)
         self.assertTrue(data["purpose"])
         self.assertTrue(data["reading_guide"])
         by_id = {diagram["id"]: diagram for diagram in data["diagrams"]}

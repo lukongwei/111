@@ -30,8 +30,8 @@ CAPS: dict[str, int] = {
     # events 的 payload 被接口契约依赖（测试与调用方会读 payload.goal_id 等字段），
     # 结构开销下不去，上限定 3.5k。
     "events": 3_500,
-    # 白名单砍完仍有结构开销（3 张图 × 3 节点），实测 3.5k 左右，所以上限定 4k。
-    "uml": 4_000,
+    # 白名单砍完仍有结构开销（4 张图 × 6 节点），所以上限定 6k。
+    "uml": 6_000,
     # 文件地图：一次注入要能塞进开局指导文本，所以压得更狠。
     "map": 3_000,
 }
@@ -164,7 +164,7 @@ def shape_events(data: dict, limit: int = 20) -> dict:
 #: 一整个视图有几百个字段，即使每个只 20 字符，结构开销也有好几千——所以必须按白名单砍。
 UML_TOP_KEYS = ("project", "purpose", "diagrams", "generated_at", "stats", "truncated")
 UML_DIAGRAM_KEYS = ("id", "title", "math_hint", "nodes", "edges")
-UML_NODE_KEYS = ("id", "kind", "label", "name", "purpose", "paths")
+UML_NODE_KEYS = ("id", "kind", "label", "name", "purpose", "function", "paths")
 
 
 def _whitelist(payload: Any, keys: tuple[str, ...]) -> Any:
@@ -202,7 +202,7 @@ def shape_uml(data: dict) -> dict:
 
     trimmed = _whitelist(data, UML_TOP_KEYS)
     diagrams = []
-    for diagram in (trimmed.get("diagrams") or []) [:3]:
+    for diagram in (trimmed.get("diagrams") or []) [:4]:
         entry = _whitelist(diagram, UML_DIAGRAM_KEYS)
         entry["nodes"] = [
             _whitelist(node, UML_NODE_KEYS) for node in (entry.get("nodes") or [])[:6]
