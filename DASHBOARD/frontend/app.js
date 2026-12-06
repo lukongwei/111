@@ -505,6 +505,10 @@ function requireActiveProject() {
 }
 
 /* ---------- 导航 ---------- */
+/* 所有页面只在这里定义一次：init 与 hashchange 共用，避免两份白名单漂移
+   （此前 hashchange 的清单漏了 pgmi，点 PGMI 会被弹回项目页）。 */
+const PAGES = ['projects', 'code', 'semantic', 'pgmi', 'uml', 'context', 'system', 'experiments'];
+
 function parseHash() {
   const parts = window.location.hash.replace(/^#\//, '').split('/').filter(Boolean);
   return { page: parts[0] || 'projects', sub: parts[1] || '' };
@@ -2468,7 +2472,7 @@ function bindNavigation() {
   });
   window.addEventListener('hashchange', () => {
     const parsed = parseHash();
-    const valid = ['projects', 'code', 'semantic', 'uml', 'context', 'system', 'experiments'];
+    const valid = PAGES;
     navigate(valid.includes(parsed.page) ? parsed.page : 'projects', { sub: parsed.sub, skipHash: true });
   });
 }
@@ -3793,7 +3797,7 @@ async function init() {
   bindExperimentUi();
   bindDelegatedActions();
   const parsed = parseHash();
-  const valid = ['projects', 'code', 'semantic', 'pgmi', 'uml', 'context', 'system', 'experiments'];
+  const valid = PAGES;
   await loadProjects().catch(handleError);
   navigate(valid.includes(parsed.page) ? parsed.page : 'projects', { sub: parsed.sub });
   // 首次访问自动打开使用指南；?noguide=1 用于截图/自动化跳过。
@@ -3857,12 +3861,9 @@ function renderUmlDiagram(diagram) {
   const nodes = diagram.nodes || [];
   const edges = diagram.edges || [];
   const rows = nodes.map((node) => ({
-    node: `<span class="mono">${esc(node.label || node.id)}</span><div class="tiny muted">${esc(node.id)}</div>`,
+    node: `<span class="mono">${esc(node.label || node.id)}</span>`,
     kind: `<span class="badge info">${esc(node.kind_label || node.kind)}</span>`,
-    purpose: esc(node.purpose || ''),
-    paths: (node.paths || []).length
-      ? (node.paths || []).map((path) => `<span class="mono tiny break">${esc(path)}</span>`).join('<br>')
-      : '<span class="muted">无物理路径（语义节点）</span>',
+    function: esc(node.function || node.purpose || ''),
     degree: esc(String(node.degree ?? 0)),
   }));
   const edgeRows = edges.map((edge) => ({
@@ -3878,13 +3879,14 @@ function renderUmlDiagram(diagram) {
     <div class="notice info">${esc(diagram.math_hint || '')}</div>
     ${diagram.truncated ? `<div class="notice warn">${esc(diagram.note || '')}</div>` : ''}
     ${nodes.length ? renderUmlSvg(diagram) : emptyHtml('暂无节点', diagram.note || '没有足够数据。')}
-    <div class="detail-section"><h3>节点说明：目的与路径 <span class="badge">${nodes.length}</span></h3>
+    <details class="detail-section">
+      <summary class="small">节点功能（${nodes.length} 个节点，展开看职责与度数）</summary>
       ${tableHtml([
         { key: 'node', label: '节点' }, { key: 'kind', label: '类型' },
-        { key: 'purpose', label: '目的 / 含义' }, { key: 'paths', label: '真实路径' },
+        { key: 'function', label: '功能 / 职责' },
         { key: 'degree', label: '度数', cls: 'num' },
       ], rows)}
-    </div>
+    </details>
     ${edges.length ? `<details style="margin-top:12px;"><summary class="small">查看关系边（${edges.length}）</summary>${tableHtml([
       { key: 'source', label: '起点 ID' }, { key: 'target', label: '终点 ID' },
       { key: 'relation', label: '关系' }, { key: 'label', label: '说明' },
@@ -4051,9 +4053,9 @@ function openUmlNode(nodeId) {
       <span class="badge info">${esc(node.kind_label || node.kind)}</span>
       <span class="badge muted">degree ${esc(String(node.degree ?? 0))}</span>
     </div>
-    <div class="detail-section"><h3>目的 / 含义</h3><div class="sem-body">${esc(node.purpose || '尚未填写说明')}</div></div>
-    <div class="detail-section"><h3>真实路径</h3>${paths}</div>
-    <div class="detail-section"><h3>关系边</h3>${renderUmlNodeRelations(found.diagram, found.edges)}</div>
+    <div class="detail-section"><h3>功能 / 职责</h3><div class="sem-body">${esc(node.function || node.purpose || '尚未填写说明')}</div></div>
+    <details class="detail-section"><summary class="small">路径与证据（${(node.paths || []).length}）</summary>${paths}</details>
+    <details class="detail-section"><summary class="small">关系边</summary>${renderUmlNodeRelations(found.diagram, found.edges)}</details>
     <div id="umlNodeContextArea"></div>
     <div class="btn-row" style="margin-top:14px;">${semanticActions.join('')}</div>
   `;

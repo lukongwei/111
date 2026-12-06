@@ -421,7 +421,7 @@ class KernelApiTests(unittest.TestCase):
         project_id = self.setup_project()
         data = self.ok("GET", f"/api/agent/uml?project_id={project_id}&max_nodes=12")
         self.assertEqual(data["project"]["project_id"], project_id)
-        self.assertEqual(len(data["diagrams"]), 3)
+        self.assertEqual(len(data["diagrams"]), 4)
         self.assertTrue(data["purpose"])
         for diagram in data["diagrams"]:
             self.assertTrue(diagram["title"])
