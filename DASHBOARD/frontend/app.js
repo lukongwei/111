@@ -251,7 +251,7 @@ function metricCard(key, value) {
   else if (typeof value === 'boolean') display = value ? '是' : '否';
   else if (typeof value === 'number') display = String(value);
   else display = String(value);
-  return `<div class="metric"><div class="label" title="${esc(key)}">${esc(labelOf(key))}</div><div class="value break">${esc(display)}</div></div>`;
+  return `<div class="metric"><div class="label" title="${esc(key)}">${esc(labelOf(key))}</div><div class="value break${display.length > 24 ? ' long' : ''}" title="${esc(display)}">${esc(display)}</div></div>`;
 }
 
 function flattenMetrics(obj, prefix) {
@@ -608,29 +608,33 @@ function renderProjects() {
     const rootBadge = status.root_exists === false ? ' <span class="badge danger">根目录不存在</span>' : '';
     return `<tr class="${isActive ? 'selected' : ''}">
       <td class="mono nowrap">${esc(project.project_id)}</td>
-      <td><strong>${esc(project.name)}</strong>${isActive ? ' <span class="badge info">当前</span>' : ''}</td>
-      <td class="mono path-cell break">${esc(project.root_path)}</td>
+      <td class="name-cell"><strong>${esc(project.name)}</strong>${isActive ? ' <span class="badge info">当前</span>' : ''}</td>
+      <td class="mono path-cell" title="${esc(project.root_path)}">${esc(project.root_path)}</td>
       <td class="num">${esc(fileCount)}</td>
       <td class="num">${esc(symbolCount)}</td>
       <td class="num">${esc(relationCount)}</td>
-      <td>${statusBadge(status.index_status)}${rootBadge}<div class="tiny muted">活动 ${esc(status.active_files !== undefined ? status.active_files : '')} / 已删除 ${esc(status.deleted_files !== undefined ? status.deleted_files : '')}</div></td>
-      <td>
-        <div class="btn-row">
+      <td class="status-cell">${statusBadge(status.index_status)}${rootBadge}<div class="tiny muted">活动 ${esc(status.active_files !== undefined ? status.active_files : '')} / 已删除 ${esc(status.deleted_files !== undefined ? status.deleted_files : '')}</div></td>
+      <td class="actions-cell">
+        <div class="btn-row actions-row">
             <button type="button" class="btn small ${isActive ? 'ghost' : 'primary'}" data-action="set-active-project" data-id="${esc(project.project_id)}"${isActive ? ' disabled' : ''}>${isActive ? '当前项目' : '设为当前'}</button>
-            <button type="button" class="btn small ghost" data-action="refresh-project-status" data-id="${esc(project.project_id)}">刷新状态</button>
+            <button type="button" class="btn small ghost" data-action="refresh-project-status" data-id="${esc(project.project_id)}">刷新</button>
           </div>
           <details class="row-write">
-            <summary>写操作</summary>
+            <summary>写入</summary>
             <div class="btn-row">
               <button type="button" class="btn small ghost" data-action="scan-project" data-id="${esc(project.project_id)}">扫描</button>
               <button type="button" class="btn small ghost" data-action="code-index" data-id="${esc(project.project_id)}">代码索引</button>
             </div>
           </details>
-        
+
       </td>
     </tr>`;
   }).join('');
-  area.innerHTML = `<div class="table-wrap"><table>
+  area.innerHTML = `<div class="table-wrap"><table class="table-projects">
+    <colgroup>
+      <col style="width:92px"><col style="width:200px"><col><col style="width:66px">
+      <col style="width:66px"><col style="width:66px"><col style="width:124px"><col style="width:236px">
+    </colgroup>
     <thead><tr>
       <th>项目 ID</th><th>名称</th><th>根路径</th>
       <th class="num">文件数</th><th class="num">符号数</th><th class="num">关系数</th>
@@ -2084,7 +2088,7 @@ function metricCardByLabel(label, value) {
   if (value === null || value === undefined) display = '';
   else if (typeof value === 'boolean') display = value ? '是' : '否';
   else display = String(value);
-  return `<div class="metric"><div class="label">${esc(label)}</div><div class="value break">${esc(display)}</div></div>`;
+  return `<div class="metric"><div class="label">${esc(label)}</div><div class="value break${display.length > 24 ? ' long' : ''}" title="${esc(display)}">${esc(display)}</div></div>`;
 }
 
 async function loadSystemHealth() {
@@ -3626,7 +3630,7 @@ async function init() {
   bindExperimentUi();
   bindDelegatedActions();
   const parsed = parseHash();
-  const valid = ['projects', 'code', 'semantic', 'uml', 'context', 'system', 'experiments'];
+  const valid = ['projects', 'code', 'semantic', 'pgmi', 'uml', 'context', 'system', 'experiments'];
   await loadProjects().catch(handleError);
   navigate(valid.includes(parsed.page) ? parsed.page : 'projects', { sub: parsed.sub });
 }
