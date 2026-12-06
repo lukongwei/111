@@ -57,6 +57,7 @@ class CommandDispatcher:
             "transfer_project_ownership": self._transfer_project_ownership,
             "record_file_change": self._record_file_change,
             "record_file_changes": self._record_file_changes,
+            "sync_after_commit": self._sync_after_commit,
         }
 
     # ------------------------------------------------------------------
@@ -104,7 +105,13 @@ class CommandDispatcher:
                 if project_id is not None:
                     self._project_exists(project_id)
                 handler = self._handlers[operation]
-                outcome = handler(actor, actor_kind, project_id, parameters, reason, command_id)
+                session_value = payload.get("session")
+                if session_value is not None:
+                    if not isinstance(session_value, str) or not session_value.strip():
+                        raise ValueError("session 必须是非空字符串")
+                    session_value = session_value.strip()[:120]
+                with self.ownership.session_scope(session_value):
+                    outcome = handler(actor, actor_kind, project_id, parameters, reason, command_id)
                 event_project = outcome.get("project_id")
                 self._insert_command(
                     command_id=command_id,
@@ -700,6 +707,50 @@ class CommandDispatcher:
             "event_payload": payload,
         }
 
+    def _sync_after_commit(self, actor, actor_kind, project_id, parameters, reason, command_id) -> dict[str, Any]:
+        """提交后同步：登记改动文件 + 刷新索引 + 派生模块依赖。
+
+        动机：维护任务的"记账"原本是 4–10 条命令、每条一步（E1 实测），
+        其中大部分是确定性的。合成一条命令后，Agent 一步可做完，commit 钩子
+        甚至零步（见 ``scripts/git_sync_hook.py``）。重复调用幂等。
+        """
+
+        raw_paths = parameters.get("paths")
+        if not isinstance(raw_paths, list) or not raw_paths:
+            raise ValueError("sync_after_commit 需要非空的 paths 数组")
+        paths = [self._required({"path": item}, "path") for item in raw_paths]
+        effective_project = self._resolve_project(project_id, parameters)
+        if effective_project is None:
+            raise ValueError("sync_after_commit 需要 project_id")
+        recorded = self._record_file_changes(
+            actor, actor_kind, effective_project, {"paths": paths}, reason, command_id,
+        )
+        try:
+            derived = self._derive_module_relations(
+                actor, actor_kind, effective_project,
+                {"retire_stale": parameters.get("retire_stale", True)}, reason, command_id,
+            )
+            relations = derived.get("event_payload") or {}
+        except ValueError as error:
+            # 没有语义层的项目（例如刚登记的仓库）也应能提交后同步文件，不因此失败。
+            if "还没有任何模块" not in str(error):
+                raise
+            relations = {"skipped": True, "reason": str(error)}
+        payload = {
+            "project_id": effective_project,
+            "paths": paths,
+            "recorded": recorded.get("event_payload") or {},
+            "relations": relations,
+        }
+        return {
+            "project_id": effective_project,
+            "target_type": "project",
+            "target_id": effective_project,
+            "data": payload,
+            "event_type": "WorkspaceSynced",
+            "event_payload": payload,
+        }
+
     def _derive_module_relations(self, actor, actor_kind, project_id, parameters, reason, command_id) -> dict[str, Any]:
         """由代码的导入关系**确定性派生**模块间的 depends_on。
 
@@ -743,10 +794,26 @@ class CommandDispatcher:
             "AND source_type = 'module' AND target_type = 'module' "
             "AND " + SemanticService.live_relation_condition("semantic_relations"),
         ).fetchall()
-        existing = {(str(row["source_id"]), str(row["target_id"])): row for row in existing_rows}
+        # 只认本项目的模块对：跨项目的关系不属于这次派生，动它就是污染别的项目
+        # （旧实现没有这个过滤，实测一个项目的派生会把另一项目的 42 条边退休掉）。
+        project_modules = set(modules)
+        existing = {
+            (str(row["source_id"]), str(row["target_id"])): row
+            for row in existing_rows
+            if str(row["source_id"]) in project_modules and str(row["target_id"]) in project_modules
+        }
+        retired_keys = {
+            (str(row["source_id"]), str(row["target_id"]))
+            for row in self.connection.execute(
+                "SELECT source_id, target_id FROM semantic_relations "
+                "WHERE relation_type = 'depends_on' "
+                "AND source_type = 'module' AND target_type = 'module' AND state = 'deprecated'",
+            )
+        }
 
         created: list[dict[str, Any]] = []
         reused: list[dict[str, Any]] = []
+        skipped: list[dict[str, Any]] = []
         for (source, target), (source_file, target_file) in sorted(derived.items()):
             if (source, target) in existing:
                 reused.append({"source_id": source, "target_id": target})
@@ -757,12 +824,17 @@ class CommandDispatcher:
                 "每一次代码索引之后", "模块间依赖方向靠人工维护会过期", "按导入图重新派生",
                 provenance="System", created_by="system:relation-indexer", state="active",
             )
-            created.append({
+            entry = {
                 "relation_id": str(relation.relation_id),
                 "source_id": source, "source_name": modules[source]["name"],
                 "target_id": target, "target_name": modules[target]["name"],
                 "evidence": f"{source_file} → {target_file}",
-            })
+                "generation": relation.generation,
+            }
+            if (source, target) in retired_keys:
+                # 代码事实回到旧形态：这是该边的又一代 active 行（schema v9 generation）。
+                entry["reactivated"] = True
+            created.append(entry)
 
         # 代码事实已经变了的派生边：System 派生的**自动退休**（避免多轮之后积累过期依赖），
         # 人和 Agent 手写的边只报告、绝不自动动。
@@ -796,6 +868,8 @@ class CommandDispatcher:
             "reused_count": len(reused),
             "retired": retired,
             "retired_count": len(retired),
+            "skipped": skipped,
+            "skipped_count": len(skipped),
             "stale": stale,
             "stale_count": len(stale),
         }

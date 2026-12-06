@@ -1,0 +1,20 @@
+#!/bin/sh
+# 提交后把改动同步进 AI Workspace（可选钩子）。
+#
+# 启用（在项目仓库里）：
+#   git config core.hooksPath <本仓库>/.githooks
+#   git config workspace.project P-000008            # 项目号
+#   git config workspace.sync-script <本仓库>/scripts/git_sync_hook.py
+#   git config workspace.api http://127.0.0.1:8802   # 可选，非默认端口时
+#
+# 约定：同步失败不影响提交（脚本内部 fail-open），也不打印噪音。
+
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+
+SCRIPT=$(git config --get workspace.sync-script 2>/dev/null)
+[ -n "$SCRIPT" ] || SCRIPT="$ROOT/scripts/git_sync_hook.py"
+[ -f "$SCRIPT" ] || exit 0
+
+python "$SCRIPT" --repo "$ROOT" >/dev/null 2>&1 || true
+
+exit 0

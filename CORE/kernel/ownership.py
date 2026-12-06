@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import datetime, timezone
-from typing import Any
+import threading
+from typing import Any, Iterator
 
 from CORE.index.database import IndexDatabase
 
@@ -47,6 +49,26 @@ class OwnershipService:
     def __init__(self, database: IndexDatabase) -> None:
         self.database = database
         self.connection = database.connection
+        #: 当前命令的任务会话（线程本地；HTTP 控制台是并发的，不能用实例属性）。
+        self._session_local = threading.local()
+
+    # ------------------------------------------------------------------
+    # 任务会话
+    # ------------------------------------------------------------------
+
+    @contextmanager
+    def session_scope(self, session: str | None) -> Iterator[None]:
+        """把一条命令绑定到任务会话；AI 之间的接管只在会话内成立。"""
+
+        previous = getattr(self._session_local, "session", None)
+        self._session_local.session = session
+        try:
+            yield
+        finally:
+            self._session_local.session = previous
+
+    def current_session(self) -> str | None:
+        return getattr(self._session_local, "session", None)
 
     # ------------------------------------------------------------------
     # Actors
@@ -119,7 +141,12 @@ class OwnershipService:
     def require_owner(
         self, object_type: str, object_id: str, actor: str, actor_kind: str | None = None,
     ) -> dict[str, Any] | None:
-        """Reject actor writes to owned objects. Unowned objects are writable."""
+        """Reject actor writes to owned objects. Unowned objects are writable.
+
+        任务会话内的 AI 接管（2026-12-06）：命令带 ``session`` 时，AI 可以改
+        另一个 AI 拥有的对象——actor 是自报的，agent 之间的名字差异不是安全边界，
+        只是一次多余的 403（E3 实测 7 次）。Human / System 拥有的对象不受影响。
+        """
 
         if object_type not in OWNED_OBJECT_TYPES:
             return None
@@ -127,6 +154,13 @@ class OwnershipService:
         if current is None:
             return None
         if str(current["owner"]) != str(actor):
+            session = self.current_session()
+            if (
+                session
+                and self.actor_kind(actor) == "AI"
+                and self.actor_kind(str(current["owner"])) == "AI"
+            ):
+                return current
             raise PermissionError(
                 f"actor '{actor}' does not own {object_type} '{object_id}'; "
                 f"current owner is '{current['owner']}'"

@@ -269,11 +269,14 @@ class SemanticService:
             (trigger, "trigger"), (gap, "gap"), (response, "response"),
         ))
         with self.database.transaction():
+            generation = self._next_relation_generation(
+                source_type, source_id, relation_type, target_type, target_id,
+            )
             cursor = self.connection.execute(
                 "INSERT INTO semantic_relations(source_type, source_id, relation_type, target_type, target_id, "
-                "rationale, reason_trigger, reason_gap, reason_response, provenance, state, created_at, created_by) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (source_type, source_id, values[0], target_type, target_id, *values[1:], provenance, state, _now(), created_by),
+                "rationale, reason_trigger, reason_gap, reason_response, provenance, state, created_at, created_by, generation) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (source_type, source_id, values[0], target_type, target_id, *values[1:], provenance, state, _now(), created_by, generation),
             )
             relation_id = int(cursor.lastrowid)
         return self.get_relation(relation_id)
@@ -305,20 +308,38 @@ class SemanticService:
             raise ValueError(f"关系 {relation_id} 已经被替代过")
         rationale = _required_text(rationale, "rationale")
         with self.database.transaction():
+            generation = self._next_relation_generation(
+                current.source_type, current.source_id, current.relation_type,
+                current.target_type, current.target_id,
+            )
             cursor = self.connection.execute(
                 "INSERT INTO semantic_relations(source_type, source_id, relation_type, "
                 "target_type, target_id, rationale, reason_trigger, reason_gap, reason_response, "
-                "provenance, state, supersedes_relation_id, created_at, created_by) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'deprecated', ?, ?, ?)",
+                "provenance, state, supersedes_relation_id, created_at, created_by, generation) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'deprecated', ?, ?, ?, ?)",
                 (
                     current.source_type, current.source_id, current.relation_type,
                     current.target_type, current.target_id, rationale,
                     "关系不再成立时", "旧关系已经过期", "追加替代记录并保留历史",
-                    provenance, relation_id, _now(), actor,
+                    provenance, relation_id, _now(), actor, generation,
                 ),
             )
             new_id = int(cursor.lastrowid or 0)
         return self.get_relation(new_id)
+
+    def _next_relation_generation(
+        self, source_type: str, source_id: str, relation_type: str,
+        target_type: str, target_id: str,
+    ) -> int:
+        """同一条边的下一代编号（v9）：retire / reactivate 都靠它避开唯一约束。"""
+
+        row = self.connection.execute(
+            "SELECT COALESCE(MAX(generation), 0) + 1 FROM semantic_relations "
+            "WHERE source_type = ? AND source_id = ? AND relation_type = ? "
+            "AND target_type = ? AND target_id = ?",
+            (source_type, source_id, relation_type, target_type, target_id),
+        ).fetchone()
+        return int(row[0])
 
     @staticmethod
     def live_relation_condition(alias: str = "semantic_relations") -> str:

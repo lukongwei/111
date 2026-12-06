@@ -18,6 +18,7 @@ EVENT_TYPES = (
     "RelationCreated",
     "OwnershipChanged",
     "FileRecorded",
+    "WorkspaceSynced",
 )
 
 

@@ -20,7 +20,15 @@ from CORE.common.logging import log_path, read_recent_events
 from CORE.context import ContextEngine
 from CORE.gateway import ContextGateway
 from CORE.index import IndexService
-from CORE.kernel import COMMAND_OPERATIONS, ModulePlanner, ModulePlannerConfig, ModuleWorkflowService, ProjectUmlService
+from CORE.kernel import (
+    COMMAND_ENVELOPE,
+    COMMAND_OPERATIONS,
+    COMMAND_SPECS,
+    ModulePlanner,
+    ModulePlannerConfig,
+    ModuleWorkflowService,
+    ProjectUmlService,
+)
 from CORE.maintenance import MaintenanceService
 from CORE.protocol import ContextBudget, GatewayRequest, SUPPORTED_OPERATIONS
 from CORE.semantic import SemanticService
@@ -70,6 +78,35 @@ class ConsoleGateway(ContextGateway):
         self.session_id = CONSOLE_SESSION_ID
         self.budget = CONSOLE_BUDGET
         self._register_budget()
+
+
+#: Agent 端点的推荐流程：把"最少步数"的路径写进能力说明，而不是让黑箱去猜。
+#: 背景（E3 实测）：能力说明只列 op 名字时，Agent 一个文件一次 read，12 个文件 12 步；
+#: `targets` 一次可带 8 个对象，本可压到 2 步。
+AGENT_RECOMMENDED_FLOW = [
+    "GET /api/agent/capabilities",
+    "POST /api/agent/map  一次拿到要改的文件与符号行号",
+    "POST /api/agent/request  op=read + targets（一次最多 8 个对象，每对象最多 8 段窗口）",
+    "改代码 → git commit；提交后同步由 post-commit 钩子完成，不需要手工记账",
+]
+
+#: 可直接照抄的请求形状。只放最省步数的两条，控制体积。
+AGENT_REQUEST_EXAMPLES = {
+    "read_batch": {
+        "op": "read",
+        "project_id": "P-000001",
+        "targets": [
+            {"id": "F-000001", "windows": [{"start_line": 10, "end_line": 60}]},
+            {"id": "F-000002", "start_line": 1, "end_line": 80},
+        ],
+        "note": "targets 最多 8 个对象；每个对象 windows 最多 8 段；不给行号时按经济窗口整读",
+    },
+    "map": {
+        "method": "POST /api/agent/map",
+        "body": {"project_id": "P-000001", "task": "给借阅增加续借能力", "max_files": 8},
+        "note": "返回 files[]：路径 + 符号行号，是定位的唯一一次调用",
+    },
+}
 
 
 class ConsoleService:
@@ -513,6 +550,13 @@ class ConsoleService:
             "gateway_operations": sorted(SUPPORTED_OPERATIONS),
             "kernel_operations": list(COMMAND_OPERATIONS),
             "command_operations": list(COMMAND_OPERATIONS),
+            #: 每条命令的参数形状与示例：黑箱 Agent 不必靠试错发现（实测 17 次被拒的 schema probe）。
+            "kernel_operations_detail": {
+                operation: COMMAND_SPECS[operation] for operation in COMMAND_OPERATIONS
+            },
+            "command_envelope": COMMAND_ENVELOPE,
+            "recommended_flow": AGENT_RECOMMENDED_FLOW,
+            "request_examples": AGENT_REQUEST_EXAMPLES,
             "policy_modes": list(POLICY_MODES),
             "agent_bridge": {
                 "actions": [

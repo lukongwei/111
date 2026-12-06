@@ -44,6 +44,10 @@ class GatewayRequest:
     #: 任务级会话名（例如实验的一次 Run）。带上它就切到独立预算 + 独立工作集，
     #: 同一段内容在同一任务里只下发一次；不带则沿用进程/控制台会话。
     session: str | None = None
+    #: 本次任务还预计要走多少步（可选）。Gateway 用它与 `CORE.gateway.window_policy`
+    #: 算"一次最多值得给多少行"：剩余步数越少，读窗口越大（越接近整读）。
+    #: 不传时按保守默认 60 步处理。
+    remaining_steps: int | None = None
 
     @property
     def line_window(self) -> tuple[int, int] | None:
@@ -60,7 +64,7 @@ class GatewayRequest:
         allowed = {
             "op", "project_id", "agent", "task", "query", "scope", "id",
             "relation", "mode", "limit", "language", "start_line", "end_line",
-            "windows", "targets", "session",
+            "windows", "targets", "session", "remaining_steps",
         }
         unknown = set(payload) - allowed
         if unknown:
@@ -165,6 +169,12 @@ class GatewayRequest:
                         entry["end_line"] = end
                 normalized_targets.append(entry)
             payload = {**payload, "targets": tuple(normalized_targets)}
+        remaining_steps = payload.get("remaining_steps")
+        if remaining_steps is not None:
+            if not isinstance(remaining_steps, int) or isinstance(remaining_steps, bool):
+                raise ValueError("remaining_steps 必须是整数")
+            if not 1 <= remaining_steps <= 10000:
+                raise ValueError("remaining_steps 必须在 1..10000 之间")
         return cls(**payload)
 
 

@@ -1,4 +1,4 @@
-﻿# AI Workspace Project
+# AI Workspace Project
 
 ## 项目目标
 
@@ -31,7 +31,7 @@
 - 演示引导：`scripts/bootstrap_interest_tracker.py` 幂等注册、扫描、代码索引 `PROJECTS/interest_tracker` 并写入演示语义链。
 - 实验演示引导：`scripts/bootstrap_experiment_demo.py` 在夹具项目 `PROJECTS/experiment_target` 上跑通「固定 Task Card → Workspace OFF/ON → Run/Trace → Analyzer → 对照结果」；`scripts/run_tests.py` 是受限 Windows 沙箱下的全量测试入口。
 
-当前全量测试：244 个用例，243 通过，1 跳过（Windows 符号链接权限限制）。
+当前全量测试：301 个用例，300 通过，1 跳过（Windows 符号链接权限限制）。
 
 ## Workspace 成本优化与语义层加固（本工作区增量）
 
@@ -54,6 +54,32 @@
   `impact` 只给候选摘要、`uml` 走字段白名单、`events` 默认更小、每个返回体带 `_budget`。
   实测五个端点合计 259,930 → 16,210 字符（-94%）；`include_content: true` 可恢复整包正文。
   依据见 [`LOGS/EXPERIMENT_RESULTS/E1_RESULT.md`](LOGS/EXPERIMENT_RESULTS/E1_RESULT.md)。
+- **读窗口按经济模型定大小**（`CORE/gateway/window_policy.py`）：`read` 不显式给行号时，
+  一次读取的 token 上限 = 275,000 ÷ 剩余步数（一步 ≈ ¥0.0055，缓存 ¥0.02/百万）。
+  文件比窗口小则整读；更大则返回窗口正文并带 `next_start_line` 续读指针。
+  剩余 60 步 ≈ 4,600 token（≈460 行），剩余 10 步可整读。请求可带可选 `remaining_steps`。
+- **能力说明带命令形状与批量示例**：`GET /api/agent/capabilities` 返回
+  `kernel_operations_detail`（17 条命令的 required/optional/example）、`command_envelope`、
+  `recommended_flow`（map → read targets → commit）与 `request_examples`
+  （`targets` 一次 ≤8 对象、每对象 ≤8 段窗口）。动机：E3 黑箱臂只看到 op 名字时
+  一个文件一次 `read`，12 个文件 12 步；批量示例把它写成可发现的事实。
+- **派生依赖修两个缺陷**：`derive_module_relations` 的 `existing` 查询原先把别的项目的边
+  当陈旧边退休（每次派生误退休 42 条），现已按本项目模块过滤；重复退休不再抛
+  `UNIQUE constraint failed`。配合 schema v9 的 `generation`，"退休→复活→再退休"
+  可以完整循环。
+- **schema v9：关系可退休→复活**（`semantic_relations.generation`）：append-only + 旧唯一键
+  `UNIQUE(..., state)` 让同一条边最多一条 active / 一条 deprecated，"退休后代码回滚"无法再建边。
+  v9 把 `generation` 加进唯一键，历史完整保留、循环闭合；v8 库在打开时自动重建该表
+  （`IndexDatabase._ensure_relation_generation`）。
+- **提交后一步同步**（`sync_after_commit` + `.githooks/post-commit`）：一条命令完成
+  「登记改动文件 + 增量刷新索引 + 派生模块依赖」，替代 E1 里 4–10 步的手工记账。
+  钩子是本机进程，**零模型步数、零 token**，失败 fail-open（`scripts/git_sync_hook.py`）。
+  安装：`git config core.hooksPath .githooks`，并设 `git config workspace.project P-xxxxxx`。
+- **会话内 AI 接管语义对象**（`CORE/kernel/ownership.py`）：命令带 `session` 时，AI 可以改
+  另一个 AI 拥有的对象；Human / System 拥有的对象仍受保护。**HTTP 端点自动补 session**
+  （`auto:<actor>`），所以 Agent 不需要知道上一次是谁建的、也不用传参数。依据：E3 复测里
+  7 次 `update_module` 全因 actor 与创建者不同被 403（7 步 ≈ ¥0.04），而 actor 是自报的，
+  agent 之间的名字差异不是安全边界。
 - 定位与取数减步：`POST /api/agent/map` 一次给出"改哪些文件 + 符号行号"（实测 8 文件 / 2,171 字符）；
   `op=read` 支持 `windows`（一次多段）与 `targets`（一次多对象，1–8 个）。动机见 E2 结果：
   一段一段取会让步数 +32%，而步数直接等于上下文成本。
@@ -69,12 +95,24 @@
 - SQLite FTS5 对中文按连续 CJK 串分词，中文任务串直接 Text Search 基本不会命中；中文语义定位依赖 Semantic Layer 与 ContextEngine 语义扩展。
 - 控制台是标准库 JSON HTTP API 加原生 HTML/CSS/JS，无框架、无构建步骤、无外部 CDN，仅允许回环地址且无认证。
 - Git History、复杂 Git rename、文档过期检测、Token 异常检测和多进程写入协调仍属于增强项。
-- Index schema 已升级到版本 8；版本 2/3/4/5/6/7 数据库只做结构补齐和版本提升，不提供通用历史迁移工具；其他旧版本需要重新建立。
+- Index schema 已升级到版本 9；版本 2/3/4/5/6/7/8 数据库只做结构补齐和版本提升，不提供通用历史迁移工具（v8→v9 例外：`semantic_relations` 重建并加 `generation`）；其他旧版本需要重新建立。
 - Semantic Layer 当前为 v0.1 持久化事实层；Problem 创建入口是受信任管理 API，不代表已经具备 Human 身份认证或确认工作流。
 - Semantic Layer 不自动裁决 Goal 冲突、模块必要性、最优性、合并拆分或 Mathematical Problem 修改。
 - 没有 LLM Provider、Embedding、向量数据库、WebSocket 或 IDE 集成。
 
 ## 实验系统明确限制
+
+- **E3 结论（2026-12-06，n=1 对，黑箱）**：把记账改成提交后自动同步（0 步）后，
+  成本比仍是 **1.57×**（OFF 64 步 / ¥0.381，ON 91 步 / ¥0.599），质量 14/14 持平。
+  多出来的钱主要在**调用次数**（ON 30 次 Workspace API），不在记账；3 次 `update_module`
+  因所有权被拒（actor 自报问题）；`capabilities` 参数形状生效（参数试探 17 → 0）。
+  **复测**（`capabilities` 增加 `recommended_flow` + 批量 `targets` 示例后）：
+  调用 **30 → 14**、步数 **91 → 50**、成本 **1.57× → 1.18×**，质量仍 14/14；
+  剩余差距的约 60% 来自 7 次所有权 403。详见
+  [`LOGS/EXPERIMENT_RESULTS/E3_BLACKBOX_RESULT.md`](LOGS/EXPERIMENT_RESULTS/E3_BLACKBOX_RESULT.md) 与
+  [`LOGS/EXPERIMENT_RESULTS/E3C_RESULT.md`](LOGS/EXPERIMENT_RESULTS/E3C_RESULT.md)。
+  同一夹具还有一份"正文读取路径对照"（窗口读 vs 本地整文件），见
+  [`LOGS/EXPERIMENT_RESULTS/E3_RESULT.md`](LOGS/EXPERIMENT_RESULTS/E3_RESULT.md)。
 
 - **E1 结论（2026-12-06，n=3 配对，LibFlow 续借任务）**：产品口径下（Workspace 可用 + 必须同步语义层）
   token 计费成本为对照组的 **1.54 倍**（95% CI 1.34–1.76），模型时间 1.33×、工具时间 1.20×，

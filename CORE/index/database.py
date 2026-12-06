@@ -11,6 +11,31 @@ import sqlite3
 from typing import Iterator
 
 
+#: semantic_relations 的建表语句单独成常量：v9 迁移（加 generation）要原样重建这张表，
+#: 两处必须用同一份 DDL，避免定义漂移。
+SEMANTIC_RELATIONS_DDL = """CREATE TABLE IF NOT EXISTS semantic_relations (
+    relation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_type TEXT NOT NULL CHECK (source_type IN ('problem', 'goal', 'module', 'implementation')),
+    source_id TEXT NOT NULL,
+    relation_type TEXT NOT NULL,
+    target_type TEXT NOT NULL CHECK (target_type IN ('problem', 'goal', 'module', 'implementation')),
+    target_id TEXT NOT NULL,
+    rationale TEXT NOT NULL CHECK (length(trim(rationale)) > 0),
+    reason_trigger TEXT NOT NULL CHECK (length(trim(reason_trigger)) > 0),
+    reason_gap TEXT NOT NULL CHECK (length(trim(reason_gap)) > 0),
+    reason_response TEXT NOT NULL CHECK (length(trim(reason_response)) > 0),
+    provenance TEXT NOT NULL CHECK (provenance IN ('Human', 'AI', 'System')),
+    state TEXT NOT NULL CHECK (state IN ('proposed', 'active', 'modified', 'deprecated')),
+    supersedes_relation_id INTEGER REFERENCES semantic_relations(relation_id),
+    created_at TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    --: 同一条边的第几代（v9）。append-only 下"退休→复活→再退休"靠它区分，
+    --: 否则 UNIQUE(..., state) 会挡住第二条 active 或第二条 deprecated 行。
+    generation INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(source_type, source_id, relation_type, target_type, target_id, state, generation)
+);"""
+
+
 SCHEMA = """
 PRAGMA foreign_keys = ON;
 
@@ -283,24 +308,7 @@ CREATE TABLE IF NOT EXISTS semantic_implementations (
     created_by TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS semantic_relations (
-    relation_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    source_type TEXT NOT NULL CHECK (source_type IN ('problem', 'goal', 'module', 'implementation')),
-    source_id TEXT NOT NULL,
-    relation_type TEXT NOT NULL,
-    target_type TEXT NOT NULL CHECK (target_type IN ('problem', 'goal', 'module', 'implementation')),
-    target_id TEXT NOT NULL,
-    rationale TEXT NOT NULL CHECK (length(trim(rationale)) > 0),
-    reason_trigger TEXT NOT NULL CHECK (length(trim(reason_trigger)) > 0),
-    reason_gap TEXT NOT NULL CHECK (length(trim(reason_gap)) > 0),
-    reason_response TEXT NOT NULL CHECK (length(trim(reason_response)) > 0),
-    provenance TEXT NOT NULL CHECK (provenance IN ('Human', 'AI', 'System')),
-    state TEXT NOT NULL CHECK (state IN ('proposed', 'active', 'modified', 'deprecated')),
-    supersedes_relation_id INTEGER REFERENCES semantic_relations(relation_id),
-    created_at TEXT NOT NULL,
-    created_by TEXT NOT NULL,
-    UNIQUE(source_type, source_id, relation_type, target_type, target_id, state)
-);
+""" + SEMANTIC_RELATIONS_DDL + """
 
 CREATE INDEX IF NOT EXISTS idx_semantic_relations_source
     ON semantic_relations(source_type, source_id, relation_type);
@@ -579,7 +587,7 @@ CREATE TRIGGER IF NOT EXISTS agent_behavior_log_no_delete
 BEFORE DELETE ON agent_behavior_log BEGIN SELECT RAISE(ABORT, 'agent behavior log is append-only'); END;
 """
 
-SCHEMA_VERSION = "8"
+SCHEMA_VERSION = "9"
 
 
 class IndexDatabase:
@@ -594,10 +602,11 @@ class IndexDatabase:
         self.connection.execute("PRAGMA foreign_keys = ON")
         self.connection.execute("PRAGMA journal_mode = WAL")
         self.connection.executescript(SCHEMA)
+        self._ensure_relation_generation()
         existing_version = self.connection.execute(
             "SELECT value FROM metadata WHERE key = 'schema_version'"
         ).fetchone()
-        if existing_version is not None and existing_version["value"] in {"2", "3", "4", "5", "6", "7"}:
+        if existing_version is not None and existing_version["value"] in {"2", "3", "4", "5", "6", "7", "8"}:
             self.connection.execute(
                 "UPDATE metadata SET value = ? WHERE key = 'schema_version'", (SCHEMA_VERSION,)
             )
@@ -614,6 +623,39 @@ class IndexDatabase:
         )
         self.connection.commit()
         self.connection.set_authorizer(self._authorize_audit_tables)
+
+    def _ensure_relation_generation(self) -> None:
+        """v8 → v9：给 ``semantic_relations`` 加 ``generation``。
+
+        为什么需要：append-only 语义下"退休" = 追加一条 deprecated 行，旧行仍是 active；
+        旧唯一键 ``UNIQUE(..., state)`` 因此让同一条边最多只有一条 active、一条 deprecated，
+        "退休→代码回滚→重新派生"时插不进第二条 active。把 generation 加进唯一键后，
+        每一代各占一行，历史完整保留，循环也能走通。
+        """
+
+        columns = {row[1] for row in self.connection.execute("PRAGMA table_info(semantic_relations)")}
+        if not columns or "generation" in columns:
+            return
+        self.connection.execute("PRAGMA foreign_keys = OFF")
+        try:
+            self.connection.executescript(
+                "BEGIN;\n"
+                "ALTER TABLE semantic_relations RENAME TO semantic_relations_v8;\n"
+                + SEMANTIC_RELATIONS_DDL + ";\n"
+                "INSERT INTO semantic_relations("
+                "relation_id, source_type, source_id, relation_type, target_type, target_id, "
+                "rationale, reason_trigger, reason_gap, reason_response, provenance, state, "
+                "supersedes_relation_id, created_at, created_by, generation) "
+                "SELECT relation_id, source_type, source_id, relation_type, target_type, target_id, "
+                "rationale, reason_trigger, reason_gap, reason_response, provenance, state, "
+                "supersedes_relation_id, created_at, created_by, 0 FROM semantic_relations_v8;\n"
+                "DROP TABLE semantic_relations_v8;\n"
+                "COMMIT;\n"
+            )
+        finally:
+            self.connection.execute("PRAGMA foreign_keys = ON")
+        # 改名把旧触发器带走了，重建索引与触发器。
+        self.connection.executescript(SCHEMA)
 
     @staticmethod
     def _authorize_audit_tables(

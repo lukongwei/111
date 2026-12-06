@@ -210,9 +210,20 @@ class KernelApiTests(unittest.TestCase):
         self.assertEqual(len(limited), 1)
         self.assertEqual(limited[0]["event_type"], "ModuleCreated")
 
-    def test_cross_owner_rejection_returns_403_with_command_metadata(self) -> None:
+    def test_ai_can_take_over_ai_owned_goal_over_http(self) -> None:
+        """HTTP 端点自动补 session：AI 改另一个 AI 拥有的对象不再 403。"""
+
         project_id = self.setup_project()
         goal = self.create_goal(project_id, actor="alice")
+        updated = self.accepted_command(
+            "bob", "update_goal", {"goal_id": goal["target"], "title": "bob update"}, project_id,
+        )
+        self.assertEqual(updated["event"]["event_type"], "GoalUpdated")
+        self.assertEqual(updated["data"]["title"], "bob update")
+
+    def test_cross_owner_rejection_returns_403_with_command_metadata(self) -> None:
+        project_id = self.setup_project()
+        goal = self.create_goal(project_id, actor="human:alice")
         goal_id = goal["target"]
 
         status, payload = self.command(
@@ -245,7 +256,7 @@ class KernelApiTests(unittest.TestCase):
 
         # The real owner can still update.
         updated = self.accepted_command(
-            "alice", "update_goal", {"goal_id": goal_id, "title": "owned update"}, project_id
+            "human:alice", "update_goal", {"goal_id": goal_id, "title": "owned update"}, project_id
         )
         self.assertEqual(updated["event"]["event_type"], "GoalUpdated")
 

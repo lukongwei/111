@@ -231,7 +231,12 @@ def make_handler(
                         self._send_json({"ok": True, "data": result})
                         return
                     elif method == "POST" and rest == ["command"]:
-                        result = WorkspaceKernel(database).execute(body)
+                        # 内置任务会话：HTTP 命令没带 session 时按 actor 自动补一个。
+                        # 这样 AI 不需要知道"上一次是谁建的"即可改写 AI 拥有的语义；
+                        # Human / System 拥有的对象仍由所有权规则保护。
+                        payload = dict(body)
+                        payload.setdefault("session", f"auto:{payload.get('actor') or 'agent'}")
+                        result = WorkspaceKernel(database).execute(payload)
                         self._send_agent_command(result)
                         return
                     elif method == "GET" and rest == ["events"]:

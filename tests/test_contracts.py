@@ -1,4 +1,4 @@
-﻿"""Final cross-module contract checks."""
+"""Final cross-module contract checks."""
 
 from pathlib import Path
 import tempfile
@@ -19,7 +19,7 @@ class ContractTests(unittest.TestCase):
                 version = database.connection.execute(
                     "SELECT value FROM metadata WHERE key = 'schema_version'"
                 ).fetchone()[0]
-                self.assertEqual(version, "8")
+                self.assertEqual(version, "9")
                 database.connection.execute(
                     "UPDATE metadata SET value = '3' WHERE key = 'schema_version'"
                 )
@@ -28,7 +28,7 @@ class ContractTests(unittest.TestCase):
                 version = migrated_from_three.connection.execute(
                     "SELECT value FROM metadata WHERE key = 'schema_version'"
                 ).fetchone()[0]
-                self.assertEqual(version, "8")
+                self.assertEqual(version, "9")
                 self.assertIsNotNone(migrated_from_three.connection.execute(
                     "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'semantic_problems'"
                 ).fetchone())
@@ -46,7 +46,7 @@ class ContractTests(unittest.TestCase):
                 version = migrated_from_four.connection.execute(
                     "SELECT value FROM metadata WHERE key = 'schema_version'"
                 ).fetchone()[0]
-                self.assertEqual(version, "8")
+                self.assertEqual(version, "9")
                 migrated_from_four.connection.execute(
                     "UPDATE metadata SET value = '5' WHERE key = 'schema_version'"
                 )
@@ -55,13 +55,57 @@ class ContractTests(unittest.TestCase):
                 version = migrated_from_five.connection.execute(
                     "SELECT value FROM metadata WHERE key = 'schema_version'"
                 ).fetchone()[0]
-                self.assertEqual(version, "8")
+                self.assertEqual(version, "9")
                 migrated_from_five.connection.execute(
                     "UPDATE metadata SET value = '999' WHERE key = 'schema_version'"
                 )
                 migrated_from_five.connection.commit()
             with self.assertRaises(RuntimeError):
                 IndexDatabase(path)
+
+    def test_v8_relations_table_migrates_to_generation(self) -> None:
+        """v8 → v9：给 semantic_relations 加 generation，旧行保留、触发器重建。"""
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "index.sqlite3"
+            connection = sqlite3.connect(path)
+            connection.executescript(
+                "CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT NOT NULL);"
+                "INSERT INTO metadata(key, value) VALUES ('schema_version', '8');"
+                "CREATE TABLE semantic_relations ("
+                "    relation_id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                "    source_type TEXT NOT NULL, source_id TEXT NOT NULL,"
+                "    relation_type TEXT NOT NULL, target_type TEXT NOT NULL, target_id TEXT NOT NULL,"
+                "    rationale TEXT NOT NULL, reason_trigger TEXT NOT NULL, reason_gap TEXT NOT NULL,"
+                "    reason_response TEXT NOT NULL, provenance TEXT NOT NULL, state TEXT NOT NULL,"
+                "    supersedes_relation_id INTEGER, created_at TEXT NOT NULL, created_by TEXT NOT NULL,"
+                "    UNIQUE(source_type, source_id, relation_type, target_type, target_id, state)"
+                ");"
+            )
+            connection.execute(
+                "INSERT INTO semantic_relations(source_type, source_id, relation_type, target_type, "
+                "target_id, rationale, reason_trigger, reason_gap, reason_response, provenance, state, "
+                "created_at, created_by) VALUES ('module','M-1','depends_on','module','M-2',"
+                "'r','t','g','resp','System','active','2026-01-01','tester')"
+            )
+            connection.commit()
+            connection.close()
+
+            with IndexDatabase(path) as database:
+                columns = {
+                    row[1] for row in database.connection.execute("PRAGMA table_info(semantic_relations)")
+                }
+                self.assertIn("generation", columns)
+                version = database.connection.execute(
+                    "SELECT value FROM metadata WHERE key = 'schema_version'"
+                ).fetchone()[0]
+                self.assertEqual(version, "9")
+                row = database.connection.execute("SELECT generation FROM semantic_relations").fetchone()
+                self.assertEqual(row[0], 0)
+                triggers = database.connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'semantic_relations'"
+                ).fetchall()
+                self.assertTrue(triggers, "迁移后 append-only 触发器必须重建")
 
     def test_semantic_problem_is_human_owned_and_immutable(self) -> None:
         from CORE.semantic import SemanticService

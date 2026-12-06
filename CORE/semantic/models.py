@@ -27,4 +27,6 @@ class SemanticRelation:
     reason_response: str
     provenance: str
     state: str
+    #: 同一条边的第几代（schema v9）；append-only 下"退休→复活→再退休"靠它区分。
+    generation: int = 0
 

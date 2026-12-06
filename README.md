@@ -16,7 +16,7 @@ python -m CORE.index.commands --help
 python -m DASHBOARD.backend --help
 ```
 
-当前全量测试：244 个用例，243 通过，1 跳过（Windows 符号链接权限限制）。
+当前全量测试：301 个用例，300 通过，1 跳过（Windows 符号链接权限限制）。
 
 > 受限 Windows 沙箱下的临时目录问题：CPython 3.13 让 `tempfile.mkdtemp()` 写入「仅所有者」
 > DACL，沙箱进程以受限令牌运行时会连子目录都无法创建，与项目代码无关。

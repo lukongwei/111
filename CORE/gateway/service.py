@@ -9,6 +9,12 @@ import sqlite3
 import threading
 
 from CORE.common.logging import log_event
+from CORE.gateway.window_policy import (
+    DEFAULT_REMAINING_STEPS,
+    estimate_tokens,
+    optimal_read_tokens,
+    slice_window,
+)
 from CORE.index.service import IndexService
 from CORE.protocol.models import ContextBudget, GatewayRequest, GatewayResponse
 
@@ -183,7 +189,17 @@ class ContextGateway:
             content = self._read_path(request.project_id, file.current_path, file.file_id)
             if request.windows:
                 return self._read_windows(request, file.file_id, file.current_path, content)
-            start, end = request.line_window or (symbol["start_line"], symbol["end_line"])
+            if request.line_window is None:
+                selected, start, end, next_start = self._auto_window(
+                    request, content, symbol["start_line"], symbol["end_line"],
+                )
+                return self._bounded_read(
+                    request, file.file_id, symbol["symbol_id"], file.current_path,
+                    selected, "symbol", start, end,
+                    total_lines=len(content.splitlines()),
+                    extra=self._window_meta(next_start),
+                )
+            start, end = request.line_window
             selected = self._slice_lines(content, start, end)
             return self._bounded_read(
                 request, file.file_id, symbol["symbol_id"], file.current_path,
@@ -199,8 +215,12 @@ class ContextGateway:
             return self._read_windows(request, file.file_id, file.current_path, content)
         window = request.line_window
         if window is None:
+            selected, start, end, next_start = self._auto_window(request, content, 1, None)
             return self._bounded_read(
-                request, file.file_id, file.file_id, file.current_path, content, "file",
+                request, file.file_id, file.file_id, file.current_path,
+                selected, "file", start, end,
+                total_lines=len(content.splitlines()),
+                extra=self._window_meta(next_start),
             )
         start, end = window
         selected = self._slice_lines(content, start, end)
@@ -208,6 +228,33 @@ class ContextGateway:
             request, file.file_id, file.file_id, file.current_path,
             selected, "lines", start, end,
         )
+
+    def _auto_window(
+        self,
+        request: GatewayRequest,
+        content: str,
+        start_line: int,
+        min_end_line: int | None,
+    ) -> tuple[str, int, int, int | None]:
+        """按经济窗口给正文（见 ``CORE.gateway.window_policy``）。
+
+        默认读整对象；文件比"经济窗口"大时，返回窗口内的部分并给 ``next_start_line``，
+        Agent 需要更多就按这个行号续读，而不是猜范围或整读。
+        """
+
+        remaining = request.remaining_steps or DEFAULT_REMAINING_STEPS
+        budget = optimal_read_tokens(
+            estimate_tokens(content), remaining, cap=self.budget.max_single_file_tokens,
+        )
+        return slice_window(content, start_line, budget, min_end_line=min_end_line)
+
+    @staticmethod
+    def _window_meta(next_start_line: int | None) -> dict[str, object]:
+        return {
+            "window": "auto",
+            "truncated": next_start_line is not None,
+            "next_start_line": next_start_line,
+        }
 
     @staticmethod
     def _slice_lines(content: str, start_line: int, end_line: int) -> str:
@@ -425,6 +472,7 @@ class ContextGateway:
     def _bounded_read(
         self, request, file_id, object_id, path, content, kind,
         start_line: int | None = None, end_line: int | None = None,
+        total_lines: int | None = None, extra: dict[str, object] | None = None,
     ):
         tokens = max(1, (len(content) + 3) // 4)
         stub = self._stub_if_delivered(
@@ -436,12 +484,15 @@ class ContextGateway:
         self._charge_read(request, [file_id], tokens)
         result: dict[str, object] = {
             "kind": kind, "id": object_id, "path": path, "content": content,
-            "tokens": tokens, "total_lines": len(content.splitlines()),
+            "tokens": tokens,
+            "total_lines": total_lines if total_lines is not None else len(content.splitlines()),
         }
         if start_line is not None:
             result["start_line"] = start_line
         if end_line is not None:
             result["end_line"] = end_line
+        if extra:
+            result.update(extra)
         return result
 
     def _reserve_read(self, request: GatewayRequest) -> None:

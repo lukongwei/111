@@ -1,4 +1,4 @@
-﻿"""Workspace Kernel Phase 1 tests."""
+"""Workspace Kernel Phase 1 tests."""
 
 from pathlib import Path
 import tempfile
@@ -56,7 +56,7 @@ class WorkspaceKernelTests(unittest.TestCase):
     # Helpers
     # ------------------------------------------------------------------
 
-    def _execute(self, actor: str, operation: str, parameters: dict, project_id: str | None = None, reason: str = "test reason") -> dict:
+    def _execute(self, actor: str, operation: str, parameters: dict, project_id: str | None = None, reason: str = "test reason", session: str | None = None) -> dict:
         payload = {
             "actor": actor,
             "operation": operation,
@@ -65,6 +65,8 @@ class WorkspaceKernelTests(unittest.TestCase):
         }
         if project_id is not None:
             payload["project_id"] = project_id
+        if session is not None:
+            payload["session"] = session
         return self.kernel.execute(payload)
 
     def _create_goal(self, actor: str = "alice", title: str = "Goal A", project_id: str | None = None) -> str:
@@ -241,6 +243,35 @@ class WorkspaceKernelTests(unittest.TestCase):
         )
         self.assertTrue(owner_update["ok"], owner_update["error"])
         self.assertEqual(owner_update["event"]["event_type"], "GoalUpdated")
+
+    def test_ai_can_take_over_ai_owned_object_within_task_session(self) -> None:
+        goal_id = self._create_goal()  # alice 创建
+        takeover = self._execute(
+            "bob", "update_goal",
+            {"goal_id": goal_id, "title": "session takeover"},
+            self.project.project_id, session="task-1",
+        )
+        self.assertTrue(takeover["ok"], takeover["error"])
+        self.assertEqual(takeover["event"]["event_type"], "GoalUpdated")
+        title = self.db.connection.execute(
+            "SELECT title FROM semantic_goals WHERE goal_id = ?", (goal_id,),
+        ).fetchone()["title"]
+        self.assertEqual(title, "session takeover")
+
+    def test_human_owned_object_is_protected_even_in_task_session(self) -> None:
+        created = self._execute(
+            "human:alice", "create_goal",
+            {"title": "Human goal", "description": "owned by human"},
+            self.project.project_id,
+        )
+        self.assertTrue(created["ok"], created["error"])
+        rejected = self._execute(
+            "bob", "update_goal",
+            {"goal_id": created["target"], "title": "hijacked"},
+            self.project.project_id, session="task-1",
+        )
+        self.assertFalse(rejected["ok"])
+        self.assertIn("does not own", rejected["error"])
 
     def test_unowned_object_may_be_updated(self) -> None:
         semantic = SemanticService(self.db)
@@ -453,7 +484,7 @@ class WorkspaceKernelTests(unittest.TestCase):
         version = self.db.connection.execute(
             "SELECT value FROM metadata WHERE key = 'schema_version'"
         ).fetchone()[0]
-        self.assertEqual(version, "8")
+        self.assertEqual(version, "9")
         goal = self.db.connection.execute(
             "SELECT * FROM semantic_goals WHERE goal_id = ?", (goal_id,),
         ).fetchone()

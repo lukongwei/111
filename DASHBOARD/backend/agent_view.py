@@ -24,7 +24,7 @@ from typing import Any
 CAPS: dict[str, int] = {
     # 能力说明里的操作清单是契约（调用方按清单决定能发什么命令），不能截断；
     # 所以它的上限只能定得比别的端点宽，主要靠压字符串。
-    "capabilities": 3_500,
+    "capabilities": 10_000,
     "context": 8_000,
     "impact": 4_000,
     # events 的 payload 被接口契约依赖（测试与调用方会读 payload.goal_id 等字段），
