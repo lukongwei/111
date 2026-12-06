@@ -251,7 +251,7 @@ function metricCard(key, value) {
   else if (typeof value === 'boolean') display = value ? '是' : '否';
   else if (typeof value === 'number') display = String(value);
   else display = String(value);
-  return `<div class="metric"><div class="label" title="${esc(key)}">${esc(labelOf(key))}</div><div class="value break${display.length > 24 ? ' long' : ''}" title="${esc(display)}">${esc(display)}</div></div>`;
+  return `<div class="metric"><div class="label" title="${esc(key)}">${esc(labelOf(key))}</div><div class="value break${display.length > 24 ? ' long' : ''}" title="${esc(display)}">${esc(maskPath(display))}</div></div>`;
 }
 
 function flattenMetrics(obj, prefix) {
@@ -416,6 +416,21 @@ function openModal(id) {
   if (!node) return;
   node.classList.add('open');
   document.body.style.overflow = 'hidden';
+}
+
+function markGuideSeen() {
+  try { localStorage.setItem('workspaceConsole.guideSeen', '1'); } catch (error) { /* 忽略 */ }
+}
+
+function guideSeen() {
+  try { return Boolean(localStorage.getItem('workspaceConsole.guideSeen')); } catch (error) { return false; }
+}
+
+/** 路径默认隐藏：只显示「本机路径」，完整值放 title。 */
+function maskPath(value) {
+  const text = String(value === null || value === undefined ? '' : value);
+  if (/^[A-Za-z]:[\\/]/.test(text) || text.startsWith('/')) return '本机路径 ⋯';
+  return text;
 }
 
 function closeModal(id) {
@@ -598,6 +613,20 @@ function renderProjects() {
     area.innerHTML = emptyHtml('暂无项目', '请在上方注册第一个项目。');
     return;
   }
+  const totals = state.projects.reduce((acc, project) => {
+    const counts = project.counts || {};
+    acc.files += Number(counts.files || 0);
+    acc.symbols += Number(counts.symbols || 0);
+    acc.relations += Number(counts.relations || 0);
+    return acc;
+  }, { files: 0, symbols: 0, relations: 0 });
+  const summary = `<div class="summary-strip">
+    <div class="summary-item"><span class="summary-num">${state.projects.length}</span><span class="summary-label">项目</span></div>
+    <div class="summary-item"><span class="summary-num">${totals.files.toLocaleString()}</span><span class="summary-label">文件</span></div>
+    <div class="summary-item"><span class="summary-num">${totals.symbols.toLocaleString()}</span><span class="summary-label">符号</span></div>
+    <div class="summary-item"><span class="summary-num">${totals.relations.toLocaleString()}</span><span class="summary-label">关系</span></div>
+    <div class="summary-note">只读视图：扫描、索引与语义写入都收在「写操作」里</div>
+  </div>`;
   const rows = state.projects.map((project) => {
     const status = project.status || {};
     const counts = project.counts || {};
@@ -609,7 +638,7 @@ function renderProjects() {
     return `<tr class="${isActive ? 'selected' : ''}">
       <td class="mono nowrap">${esc(project.project_id)}</td>
       <td class="name-cell"><strong>${esc(project.name)}</strong>${isActive ? ' <span class="badge info">当前</span>' : ''}</td>
-      <td class="mono path-cell" title="${esc(project.root_path)}">${esc(project.root_path)}</td>
+      <td class="mono path-cell" title="${esc(project.root_path)}">${esc(maskPath(project.root_path))}</td>
       <td class="num">${esc(fileCount)}</td>
       <td class="num">${esc(symbolCount)}</td>
       <td class="num">${esc(relationCount)}</td>
@@ -630,13 +659,13 @@ function renderProjects() {
       </td>
     </tr>`;
   }).join('');
-  area.innerHTML = `<div class="table-wrap"><table class="table-projects">
+  area.innerHTML = summary + `<div class="table-wrap"><table class="table-projects">
     <colgroup>
       <col style="width:92px"><col style="width:200px"><col><col style="width:66px">
       <col style="width:66px"><col style="width:66px"><col style="width:124px"><col style="width:236px">
     </colgroup>
     <thead><tr>
-      <th>项目 ID</th><th>名称</th><th>根路径</th>
+      <th>项目 ID</th><th>名称</th><th>位置</th>
       <th class="num">文件数</th><th class="num">符号数</th><th class="num">关系数</th>
       <th>状态</th><th>操作</th>
     </tr></thead>
@@ -2078,9 +2107,15 @@ async function loadSystemOverview() {
   $('#overviewArea').innerHTML = loadingHtml('正在加载系统概览');
   const data = await api('/api/system/overview');
   const metrics = flattenMetrics(data || {});
-  $('#overviewArea').innerHTML = metrics.length
-    ? `<div class="grid cols-4">${metrics.map(([k, v]) => metricCardByLabel(k, v)).join('')}</div>`
-    : emptyHtml('暂无概览数据', '系统尚未返回任何概览指标。');
+  if (!metrics.length) {
+    $('#overviewArea').innerHTML = emptyHtml('暂无概览数据', '系统尚未返回任何概览指标。');
+    return;
+  }
+  const head = metrics.slice(0, 8);
+  const rest = metrics.slice(8);
+  const grid = (items) => `<div class="grid cols-4">${items.map(([k, v]) => metricCardByLabel(k, v)).join('')}</div>`;
+  $('#overviewArea').innerHTML = grid(head)
+    + (rest.length ? `<details class="more-metrics"><summary>再看 ${rest.length} 项指标（语义、审计、扫描）</summary>${grid(rest)}</details>` : '');
 }
 
 function metricCardByLabel(label, value) {
@@ -2088,7 +2123,7 @@ function metricCardByLabel(label, value) {
   if (value === null || value === undefined) display = '';
   else if (typeof value === 'boolean') display = value ? '是' : '否';
   else display = String(value);
-  return `<div class="metric"><div class="label">${esc(label)}</div><div class="value break${display.length > 24 ? ' long' : ''}" title="${esc(display)}">${esc(display)}</div></div>`;
+  return `<div class="metric"><div class="label">${esc(label)}</div><div class="value break${display.length > 24 ? ' long' : ''}" title="${esc(display)}">${esc(maskPath(display))}</div></div>`;
 }
 
 async function loadSystemHealth() {
@@ -2482,6 +2517,9 @@ function bindDelegatedActions() {
     if (!trigger) return;
     const action = trigger.dataset.action;
     if (action === 'close-modal') { closeModal(trigger.dataset.modal); return; }
+    if (action === 'close-guide') { markGuideSeen(); closeModal('guideModal'); return; }
+    if (action === 'open-guide') { openModal('guideModal'); return; }
+    if (action === 'guide-start') { markGuideSeen(); closeModal('guideModal'); navigate('projects'); return; }
     if (action === 'set-active-project') { setActiveProject(trigger.dataset.id); return; }
     if (action === 'refresh-active-project') { refreshActiveProjectStatus(false).catch(handleError); return; }
     if (action === 'reload-projects') { reloadProjects().catch(handleError); return; }
@@ -3633,6 +3671,9 @@ async function init() {
   const valid = ['projects', 'code', 'semantic', 'pgmi', 'uml', 'context', 'system', 'experiments'];
   await loadProjects().catch(handleError);
   navigate(valid.includes(parsed.page) ? parsed.page : 'projects', { sub: parsed.sub });
+  // 首次访问自动打开使用指南；?noguide=1 用于截图/自动化跳过。
+  const skipGuide = new URLSearchParams(window.location.search).has('noguide');
+  if (!skipGuide && !guideSeen()) openModal('guideModal');
 }
 
 document.addEventListener('DOMContentLoaded', init);/* ---------- 项目 UML 图谱 ---------- */
