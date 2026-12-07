@@ -684,7 +684,7 @@ function renderProjects() {
     <div class="summary-item"><span class="summary-num">${totals.files.toLocaleString()}</span><span class="summary-label">文件</span></div>
     <div class="summary-item"><span class="summary-num">${totals.symbols.toLocaleString()}</span><span class="summary-label">符号</span></div>
     <div class="summary-item"><span class="summary-num">${totals.relations.toLocaleString()}</span><span class="summary-label">关系</span></div>
-    <div class="summary-note">只读视图：扫描、索引与语义写入都收在「写操作」里</div>
+    <div class="summary-note">项目操作会经过 Workspace Index 与 Context Gateway</div>
   </div>`;
   const rows = state.projects.map((project) => {
     const status = project.status || {};
@@ -704,7 +704,8 @@ function renderProjects() {
       <td class="status-cell">${statusBadge(status.index_status)}${rootBadge}<div class="tiny muted">活动 ${esc(status.active_files !== undefined ? status.active_files : '')} / 已删除 ${esc(status.deleted_files !== undefined ? status.deleted_files : '')}</div></td>
       <td class="actions-cell">
         <div class="btn-row actions-row">
-            <button type="button" class="btn small ${isActive ? 'ghost' : 'primary'}" data-action="set-active-project" data-id="${esc(project.project_id)}"${isActive ? ' disabled' : ''}>${isActive ? '当前项目' : '设为当前'}</button>
+            <button type="button" class="btn small ${isActive ? 'ghost' : 'primary'}" data-action="open-project-files" data-id="${esc(project.project_id)}">${isActive ? '浏览文件' : '打开'}</button>
+            <button type="button" class="btn small ghost" data-action="refresh-project-index" data-id="${esc(project.project_id)}">扫描并更新索引</button>
             <button type="button" class="btn small ghost" data-action="refresh-project-status" data-id="${esc(project.project_id)}">刷新</button>
           </div>
           <details class="row-write">
@@ -721,7 +722,7 @@ function renderProjects() {
   area.innerHTML = summary + `<div class="table-wrap"><table class="table-projects">
     <colgroup>
       <col style="width:92px"><col style="width:200px"><col><col style="width:66px">
-      <col style="width:66px"><col style="width:66px"><col style="width:124px"><col style="width:236px">
+      <col style="width:66px"><col style="width:66px"><col style="width:124px"><col style="width:300px">
     </colgroup>
     <thead><tr>
       <th>项目 ID</th><th>名称</th><th>位置</th>
@@ -751,15 +752,90 @@ async function refreshActiveProjectStatus(silent) {
 async function registerProject(form) {
   const values = formValues(form);
   if (!values.name || !values.root_path) { showGlobalError('项目名称与根路径均为必填项。'); return; }
-  const data = await withBusy('正在注册项目', () => api('/api/console/projects', {
-    method: 'POST', body: { name: values.name, root_path: values.root_path },
-  }));
-  const project = data && data.project ? data.project : null;
-  toast(project ? `项目「${project.name}」已注册。` : '项目已注册。');
-  form.reset();
-  await loadProjects();
-  if (project && project.project_id) setActiveProject(project.project_id, { silent: true });
-  else await refreshActiveProjectStatus(true);
+  const submit = $('#projectSetupSubmit');
+  const resultArea = $('#projectSetupResult');
+  submit.disabled = true;
+  clearGlobalNotice();
+  resultArea.hidden = true;
+  resetProjectSetupSteps();
+  setProjectSetupStep('register', 'active', '正在保存项目');
+  try {
+    const data = await api('/api/console/projects', {
+      method: 'POST', body: { name: values.name, root_path: values.root_path },
+    });
+    const project = data && data.project;
+    if (!project || !project.project_id) throw new Error('项目已保存，但服务端没有返回项目 ID。');
+    setProjectSetupStep('register', 'done', `已注册 ${project.project_id}`);
+    await loadProjects();
+    setActiveProject(project.project_id, { silent: true });
+    const indexed = await runProjectIndexing(project.project_id);
+    form.reset();
+    resultArea.className = 'project-setup-result notice ok';
+    resultArea.innerHTML = `<div><strong>项目已准备好</strong><p>扫描到 ${esc(String(indexed.scan.scanned_count ?? 0))} 个文件，建立 ${esc(String(indexed.index.symbols ?? 0))} 个代码符号和 ${esc(String(indexed.index.relations ?? 0))} 条关系。</p></div><button type="button" class="btn small" data-action="open-project-files" data-id="${esc(project.project_id)}">浏览项目文件</button>`;
+    resultArea.hidden = false;
+    toast(`「${project.name}」已接入并完成索引。`, 'ok');
+  } catch (error) {
+    if (!$('[data-setup-step="scan"]').classList.contains('failed') && !$('[data-setup-step="code"]').classList.contains('failed')) {
+      setProjectSetupStep('register', 'failed', error.message || '操作失败，可修正后重试');
+    }
+    throw error;
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+function resetProjectSetupSteps() {
+  $$('#projectSetupSteps .setup-step').forEach((step) => {
+    step.classList.remove('active', 'done', 'failed');
+    step.querySelector('.setup-step-state').textContent = '待开始';
+  });
+}
+
+function setProjectSetupStep(name, status, message) {
+  const step = $(`[data-setup-step="${name}"]`);
+  if (!step) return;
+  step.classList.remove('active', 'done', 'failed');
+  step.classList.add(status);
+  step.querySelector('.setup-step-state').textContent = message || ({ active: '进行中', done: '已完成', failed: '失败' }[status] || '待开始');
+}
+
+async function runProjectIndexing(projectId) {
+  let activeStep = 'scan';
+  setProjectSetupStep('scan', 'active', '正在扫描目录');
+  try {
+    const scanData = await api(projectPath(projectId, '/scan'), { method: 'POST', body: {} });
+    const scan = scanData && scanData.scan ? scanData.scan : {};
+    if (scan.status === 'failed') throw new Error(scan.error_message || '项目扫描失败，请检查目录权限和路径。');
+    setProjectSetupStep('scan', 'done', `已处理 ${scan.scanned_count ?? 0} 个文件`);
+
+    activeStep = 'code';
+    setProjectSetupStep('code', 'active', '正在提取代码结构');
+    const codeData = await api(projectPath(projectId, '/code'), { method: 'POST', body: {} });
+    const index = codeData && codeData.index ? codeData.index : {};
+    setProjectSetupStep('code', 'done', `符号 ${index.symbols ?? 0} · 关系 ${index.relations ?? 0}`);
+
+    await loadProjects();
+    setActiveProject(projectId, { silent: true });
+    setProjectSetupStep('ready', 'done', '可以开始使用');
+    return { scan, index };
+  } catch (error) {
+    setProjectSetupStep(activeStep, 'failed', error.message || '操作失败，可重试');
+    throw error;
+  }
+}
+
+async function refreshProjectIndex(projectId) {
+  const button = $(`[data-action="refresh-project-index"][data-id="${projectId}"]`);
+  if (button) button.disabled = true;
+  resetProjectSetupSteps();
+  setProjectSetupStep('register', 'done', '项目已登记');
+  setActiveProject(projectId, { silent: true });
+  try {
+    const result = await runProjectIndexing(projectId);
+    toast(`项目索引已更新：扫描 ${result.scan.scanned_count ?? 0} 个文件。`);
+  } finally {
+    if (button) button.disabled = false;
+  }
 }
 
 async function scanProject(projectId) {
@@ -2644,6 +2720,12 @@ function bindDelegatedActions() {
       markGuideSeen(); closeModal('guideModal'); navigate('projects'); return;
     }
     if (action === 'set-active-project') { setActiveProject(trigger.dataset.id); return; }
+    if (action === 'open-project-files') {
+      setActiveProject(trigger.dataset.id, { silent: true });
+      navigate('code', { sub: 'files' });
+      return;
+    }
+    if (action === 'refresh-project-index') { refreshProjectIndex(trigger.dataset.id).catch(handleError); return; }
     if (action === 'refresh-active-project') { refreshActiveProjectStatus(false).catch(handleError); return; }
     if (action === 'reload-projects') { reloadProjects().catch(handleError); return; }
     if (action === 'scan-project') { scanProject(trigger.dataset.id).catch(handleError); return; }

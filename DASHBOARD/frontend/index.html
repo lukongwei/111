@@ -63,25 +63,35 @@
           </div>
         </div>
 
-        <div class="card">
-          <h3>注册项目</h3>
-          <details class="write-panel">
-  <summary>展开写操作：注册项目</summary>
-<form id="projectForm" class="form-grid" autocomplete="off">
+        <div class="card project-setup-card">
+          <div class="project-setup-heading">
+            <div>
+              <h3>接入一个项目</h3>
+              <p class="hint">填入项目目录，Workspace 会自动完成注册、扫描和代码索引。</p>
+            </div>
+            <span class="badge info">注册 · 扫描 · 索引</span>
+          </div>
+          <form id="projectForm" class="form-grid project-setup-form" autocomplete="off">
             <div class="field">
               <label for="projectName">项目名称<span class="req">*</span></label>
-              <input id="projectName" name="name" type="text" required maxlength="120" placeholder="例如：兴趣追踪器" />
+              <input id="projectName" name="name" type="text" required maxlength="120" placeholder="例如：我的知识库" />
             </div>
             <div class="field">
               <label for="projectRoot">项目根路径<span class="req">*</span></label>
-              <input id="projectRoot" name="root_path" type="text" required placeholder="例如：PROJECTS/interest_tracker" />
+              <input id="projectRoot" name="root_path" type="text" required spellcheck="false" placeholder="例如：C:\\Users\\me\\Documents\\my-project" />
             </div>
             <div class="full btn-row">
-              <button type="submit" class="btn primary">注册项目</button>
-              <span class="small muted" style="align-self:center;">根路径应为工作区内的本地目录。</span>
+              <button type="submit" class="btn primary" id="projectSetupSubmit">接入并建立索引</button>
+              <span class="small muted" style="align-self:center;">路径需为运行 Workspace 的这台电脑可访问的本地目录。</span>
             </div>
           </form>
-</details>
+          <ol id="projectSetupSteps" class="project-setup-steps" aria-label="项目接入进度" aria-live="polite">
+            <li class="setup-step" data-setup-step="register"><span class="setup-step-mark">1</span><span><strong>注册项目</strong><small>保存项目名称和目录</small></span><span class="setup-step-state">待开始</span></li>
+            <li class="setup-step" data-setup-step="scan"><span class="setup-step-mark">2</span><span><strong>扫描文件</strong><small>识别代码、文档和配置</small></span><span class="setup-step-state">待开始</span></li>
+            <li class="setup-step" data-setup-step="code"><span class="setup-step-mark">3</span><span><strong>建立代码索引</strong><small>提取符号与文件关系</small></span><span class="setup-step-state">待开始</span></li>
+            <li class="setup-step" data-setup-step="ready"><span class="setup-step-mark">4</span><span><strong>准备就绪</strong><small>设为当前项目并开始浏览</small></span><span class="setup-step-state">待开始</span></li>
+          </ol>
+          <div id="projectSetupResult" class="project-setup-result" hidden></div>
         </div>
 
         <div class="card">

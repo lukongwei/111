@@ -596,9 +596,13 @@ class IndexDatabase:
     def __init__(self, path: Path | str) -> None:
         self.path = Path(path).resolve()
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(self.path)
+        # Dashboard requests use separate connections on separate HTTP threads.
+        # Wait for concurrent writers instead of failing immediately with
+        # "database is locked" while a scan or index update is in progress.
+        self.connection = sqlite3.connect(self.path, timeout=30)
         self.connection.row_factory = sqlite3.Row
         self._savepoint_sequence = 0
+        self.connection.execute("PRAGMA busy_timeout = 30000")
         self.connection.execute("PRAGMA foreign_keys = ON")
         self.connection.execute("PRAGMA journal_mode = WAL")
         self.connection.executescript(SCHEMA)
